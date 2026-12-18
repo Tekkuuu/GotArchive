@@ -92,6 +92,13 @@
       "when": 1791554061241,
       "tag": "0012_cute_paladin",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797613213248,
+      "tag": "0013_smiling_sugar_man",
+      "breakpoints": true
     }
   ]
 }

@@ -85,6 +85,21 @@ describe('planWeek', () => {
 		]);
 	});
 
+	it('advances to the next season when the previous week ended on the final episode', () => {
+		const entries = planWeek(
+			[slot({ episodeCount: 2 })],
+			[
+				season({ animeSeasonId: 'season-1', sequence: 1, episodes: 12 }),
+				season({ animeSeasonId: 'season-2', sequence: 2, episodes: 12 })
+			],
+			progress({ 'anime-1': { sequence: 1, episode: 13 } }),
+			weekStart
+		);
+
+		expect(entries).toHaveLength(1);
+		expect(entries[0].anime).toEqual([{ animeSeasonId: 'season-2', episodes: '1-2' }]);
+	});
+
 	it('skips an anime whose next episode is past the season end', () => {
 		const entries = planWeek(
 			[slot()],

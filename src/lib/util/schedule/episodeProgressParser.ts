@@ -1,5 +1,7 @@
 import { uniq } from 'lodash-es';
 
+const MAX_EPISODE_RANGE = 5000;
+
 /**
  * Parses episode ranges.
  * @param s - Range string e.g. "1-4,5".
@@ -17,8 +19,9 @@ export function parseEpisodeList(description: string | null): number[] {
 		if (hyphenIndex !== -1) {
 			const start = parseInt(range.substring(0, hyphenIndex).trim());
 			const end = parseInt(range.substring(hyphenIndex + 1).trim());
-			if (!isNaN(start) && !isNaN(end)) {
-				for (let ep = start; ep <= end; ep++) {
+			if (!isNaN(start) && !isNaN(end) && end >= start) {
+				const cappedEnd = Math.min(end, start + MAX_EPISODE_RANGE - 1);
+				for (let ep = start; ep <= cappedEnd; ep++) {
 					episodes.push(ep);
 				}
 			}

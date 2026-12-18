@@ -92,8 +92,14 @@ export function planWeek(
 					}
 				}
 
-				// Skip missing/ended seasons.
-				const startSeason = seasonsForAnime.find((s) => s.sequence === sequence);
+				// Advance past finished seasons; skip if no remaining season exists.
+				let startSeason = seasonsForAnime.find((s) => s.sequence === sequence);
+				while (startSeason && (startSeason.episodes ?? 0) > 0 && episode > startSeason.episodes!) {
+					sequence++;
+					episode = 1;
+					startSeason = seasonsForAnime.find((s) => s.sequence === sequence);
+				}
+
 				const seasonMaxEpisodes = startSeason?.episodes ?? 0;
 				if (!startSeason || seasonMaxEpisodes === 0 || episode > seasonMaxEpisodes) {
 					continue;

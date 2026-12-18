@@ -2,7 +2,7 @@ import type { PageServerLoad } from './$types';
 import { useWatchingWeek } from '$lib/hooks';
 import { getScheduleByWeek } from '$lib/server/schedule/queries';
 import { formatWeekDateLabels, formatWeekDates } from '$lib/util/dateUtils';
-import { format, getISOWeek } from 'date-fns';
+import { format, getISOWeek, getISOWeekYear } from 'date-fns';
 import { logger } from '$lib/server/logger';
 import type { ScheduleEntryData } from '$lib/api/schedule/datecode';
 
@@ -15,7 +15,7 @@ export const load: PageServerLoad = async () => {
 	const errors: string[] = [];
 
 	const now = new Date();
-	const year = now.getFullYear();
+	const year = getISOWeekYear(now);
 	const week = getISOWeek(now);
 	weekDates = formatWeekDates(year, week);
 	const labels = formatWeekDateLabels(year, week);

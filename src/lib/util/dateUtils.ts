@@ -1,4 +1,4 @@
-import { startOfWeek, endOfWeek, format, parseISO } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { isoWeekDateRange } from '$lib/api/schedule/timezone';
 
 /**
@@ -8,11 +8,8 @@ import { isoWeekDateRange } from '$lib/api/schedule/timezone';
  * @returns Start/end dates.
  */
 function weekBounds(year: number, weekIndex: number): { startDate: Date; endDate: Date } {
-	const janFirst = new Date(year, 0, 1);
-	const startDate = startOfWeek(janFirst, { weekStartsOn: 1 });
-	startDate.setDate(startDate.getDate() + (weekIndex - 1) * 7);
-	const endDate = endOfWeek(startDate, { weekStartsOn: 1 });
-	return { startDate, endDate };
+	const { start, end } = isoWeekDateRange(year, weekIndex);
+	return { startDate: parseISO(start), endDate: parseISO(end) };
 }
 
 /**

@@ -46,7 +46,14 @@ export async function updateAnimeImagesStore(data?: string[] | number[]) {
 	];
 
 	const expiredOrIncompleteIds = existingImages
-		.filter((img) => img.expDate < now || !REQUIRED_IMAGE_PATHS.every((path) => hasPath(img, path)))
+		.filter((img) => {
+			const expTime = new Date(img.expDate).getTime();
+			return (
+				Number.isNaN(expTime) ||
+				expTime < now.getTime() ||
+				!REQUIRED_IMAGE_PATHS.every((path) => hasPath(img, path))
+			);
+		})
 		.map((img) => img.id);
 
 	let newIdsToFetch: number[] = [];

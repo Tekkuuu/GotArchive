@@ -1,9 +1,17 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { env } from '$env/dynamic/private';
+import { logger } from '$lib/server/logger';
 
 if (!env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
-const pool = new Pool({ connectionString: env.DATABASE_URL });
+const pool = new Pool({
+	connectionString: env.DATABASE_URL,
+	connectionTimeoutMillis: 5000
+});
+
+pool.on('error', (err) => {
+	logger.error('Unexpected PostgreSQL pool error', { error: err.message });
+});
 
 export const db = drizzle(pool);
 

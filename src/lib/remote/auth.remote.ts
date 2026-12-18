@@ -35,8 +35,7 @@ export const register = form(RegisterFormSchema, async (data, issue) => {
 			body: {
 				name: data.name,
 				email: data.email,
-				password: data.password,
-				role: 'user'
+				password: data.password
 			},
 			headers: request.headers
 		});

@@ -66,7 +66,9 @@ export const auth = betterAuth({
 		additionalFields: {
 			role: {
 				type: 'string',
-				enum: ['user', 'moderator', 'admin']
+				enum: ['user', 'moderator', 'admin'],
+				defaultValue: 'user',
+				input: false
 			}
 		}
 	},

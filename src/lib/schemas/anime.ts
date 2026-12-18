@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import { formatEnum, seasonEnum } from './common';
+import { formatEnum, httpUrl, seasonEnum } from './common';
 
 // Remote form schemas have a strict input contract: every field must be
 // `string | number | boolean | File | undefined` (or a nested object/array of
@@ -8,11 +8,11 @@ import { formatEnum, seasonEnum } from './common';
 // from an empty number input) are normalised to `null` in the remote handlers.
 
 const optionalText = z.string().optional();
-const optionalUrl = z.union([z.literal(''), z.url()]).optional();
+const optionalUrl = z.union([z.literal(''), httpUrl]).optional();
 const optionalSeason = z.union([seasonEnum, z.literal('')]).optional();
 
 const link = z.object({
-	url: z.url(),
+	url: httpUrl,
 	platformId: z.uuid(),
 	note: z.string().optional()
 });

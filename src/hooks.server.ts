@@ -77,22 +77,7 @@ export const authHandle: Handle = async ({ event, resolve }) => {
 
 /** Builds security headers. @returns Headers. */
 function buildSecurityHeaders(): Record<string, string> {
-	// The dev toolchain (Vite/SvelteKit HMR) uses eval; production must not.
-	const csp = [
-		"default-src 'self'",
-		dev ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'" : "script-src 'self' 'unsafe-inline'",
-		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-		"font-src 'self' https://fonts.gstatic.com",
-		"img-src 'self' data: https:",
-		"connect-src 'self' https://graphql.anilist.co",
-		"object-src 'none'",
-		"base-uri 'self'",
-		"form-action 'self'",
-		"frame-ancestors 'none'"
-	].join('; ');
-
 	const headers: Record<string, string> = {
-		'Content-Security-Policy': csp,
 		'X-Frame-Options': 'DENY',
 		'X-Content-Type-Options': 'nosniff',
 		'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -112,6 +97,12 @@ export const securityHeadersHandle: Handle = async ({ event, resolve }) => {
 
 	for (const [name, value] of Object.entries(buildSecurityHeaders())) {
 		response.headers.set(name, value);
+	}
+
+	// SvelteKit sets the nonced CSP on HTML responses via kit.csp; apply a strict
+	// fallback on non-HTML responses (e.g. API routes) that don't have one.
+	if (!response.headers.has('Content-Security-Policy')) {
+		response.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
 	}
 
 	return response;
@@ -136,10 +127,11 @@ export const requestLogHandle: Handle = async ({ event, resolve }) => {
 					? 'Slow request detected'
 					: 'Request error';
 
+		const isAuthPath = event.url.pathname.startsWith('/api/auth/');
 		const logMetadata = {
 			method: event.request.method,
 			url: event.url.pathname,
-			search: event.url.search || undefined,
+			search: isAuthPath ? undefined : event.url.search || undefined,
 			status: response.status,
 			duration
 		};

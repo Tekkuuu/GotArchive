@@ -3,6 +3,7 @@ import { z } from 'zod/v4';
 export const formatEnum = z.enum(['TV', 'TV_SHORT', 'MOVIE', 'SPECIAL', 'OVA', 'ONA', 'MUSIC']);
 export const seasonEnum = z.enum(['WINTER', 'SPRING', 'SUMMER', 'FALL']);
 export const entryTypeEnum = z.enum(['anime', 'hololive', 'game', 'event', 'sponsored', 'misc']);
+export const httpUrl = z.url({ protocol: /^https?$/ });
 
 export type Format = z.infer<typeof formatEnum>;
 export type Season = z.infer<typeof seasonEnum>;

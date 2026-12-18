@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import { entryTypeEnum } from './common';
+import { entryTypeEnum, httpUrl } from './common';
 
 export const ScheduleDataSchema = z.object({
 	year: z.number().int().min(1900).max(2100, 'Year must be between 1900 and 2100'),
@@ -32,7 +32,7 @@ export const ScheduleEntrySchema = z.object({
 	date: z.string(),
 	time: z.string().nullable(),
 	note: z.string().max(1000, 'Note must be less than 1000 characters long').nullable(),
-	logoUrl: z.url().nullable(),
+	logoUrl: httpUrl.nullable(),
 	title: z.string().nullable(),
 	description: z
 		.string()
@@ -64,7 +64,7 @@ export const AddScheduleSlotSchema = z.object({
 	animeId: z.uuid().nullable(),
 	title: z.string().min(1).nullable(),
 	description: z.string().nullable(),
-	logoUrl: z.url().nullable(),
+	logoUrl: httpUrl.nullable(),
 	episodeCount: z.number().int().positive().nullable(),
 	cancelledText: z.string().nullable(),
 	note: z.string().nullable(),

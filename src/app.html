@@ -8,12 +8,16 @@
 
 		<script nonce="%sveltekit.nonce%">
 			(function () {
-				var darkMode = localStorage.getItem('darkMode') === 'true';
-				if (darkMode) {
-					document.documentElement.setAttribute('data-theme', 'gotdark');
-				} else {
-					document.documentElement.setAttribute('data-theme', 'gotlight');
-				}
+				var allowed = ['gotlight', 'gotdark', 'gotlight-v2', 'gotdark-v2', 'dark', 'light'];
+				var theme = 'gotlight';
+				try {
+					var stored = localStorage.getItem('theme');
+					var parsed = stored ? JSON.parse(stored) : null;
+					if (typeof parsed === 'string' && allowed.indexOf(parsed) !== -1) {
+						theme = parsed;
+					}
+				} catch (e) {}
+				document.documentElement.setAttribute('data-theme', theme);
 			})();
 		</script>
 	</head>

@@ -61,12 +61,25 @@
 		return groups;
 	});
 
+	const prevWeekTarget = $derived.by(() => {
+		const ref = new Date(`${scheduleData.weekDateRange.start}T12:00:00Z`);
+		const prevDate = subWeeks(ref, 1);
+		return { year: getISOWeekYear(prevDate), week: getISOWeek(prevDate) };
+	});
+
+	const nextWeekTarget = $derived.by(() => {
+		const ref = new Date(`${scheduleData.weekDateRange.start}T12:00:00Z`);
+		const nextDate = addWeeks(ref, 1);
+		return { year: getISOWeekYear(nextDate), week: getISOWeek(nextDate) };
+	});
+
 	/**
 	 * Navigates to week.
 	 * @param year - Year.
 	 * @param week - ISO week.
+	 * @param options - Navigation options.
 	 */
-	async function navigateToWeek(year: number, week: number) {
+	async function navigateToWeek(year: number, week: number, { pushHistory = true } = {}) {
 		loading = true;
 		errorMessage = null;
 
@@ -95,7 +108,12 @@
 				errorMessage = `No schedule found for ${year} Week ${week}`;
 			}
 
-			history.pushState({ year, week }, '', `/gotgames/schedule?year=${year}&week=${week}`);
+			if (pushHistory) {
+				const nextUrl = new URL(window.location.href);
+				nextUrl.searchParams.set('year', String(year));
+				nextUrl.searchParams.set('week', String(week));
+				history.pushState({ year, week }, '', nextUrl);
+			}
 		} catch (err) {
 			console.error('Error fetching schedule', { error: String(err) });
 			errorMessage = 'Network error while loading schedule';
@@ -107,33 +125,25 @@
 
 	/** Navigates to previous week. */
 	function goToPrevWeek() {
-		const currentDate = new Date(scheduleData.currentYear, 0, 1);
-		currentDate.setDate(currentDate.getDate() + (scheduleData.currentWeek - 1) * 7);
-		const prevDate = subWeeks(currentDate, 1);
-
-		const prevYear = getISOWeekYear(prevDate);
-		const prevWeek = getISOWeek(prevDate);
-
-		navigateToWeek(prevYear, prevWeek);
+		navigateToWeek(prevWeekTarget.year, prevWeekTarget.week);
 	}
 
 	/** Navigates to next week. */
 	function goToNextWeek() {
-		const currentDate = new Date(scheduleData.currentYear, 0, 1);
-		currentDate.setDate(currentDate.getDate() + (scheduleData.currentWeek - 1) * 7);
-		const nextDate = addWeeks(currentDate, 1);
-
-		const nextYear = getISOWeekYear(nextDate);
-		const nextWeek = getISOWeek(nextDate);
-
-		navigateToWeek(nextYear, nextWeek);
+		navigateToWeek(nextWeekTarget.year, nextWeekTarget.week);
 	}
 
 	/** Handles browser back/forward. */
 	onMount(() => {
+		history.replaceState(
+			{ year: scheduleData.currentYear, week: scheduleData.currentWeek },
+			'',
+			window.location.href
+		);
+
 		const handlePopState = (event: PopStateEvent) => {
 			if (event.state?.year && event.state?.week) {
-				navigateToWeek(event.state.year, event.state.week);
+				navigateToWeek(event.state.year, event.state.week, { pushHistory: false });
 			}
 		};
 
@@ -161,7 +171,7 @@
 			aria-label="Previous week"
 		>
 			<ChevronLeft class="size-4" />
-			<span class="hidden sm:inline">Week {scheduleData.currentWeek - 1}</span>
+			<span class="hidden sm:inline">Week {prevWeekTarget.week}</span>
 		</button>
 
 		<div class="flex flex-col items-center gap-1">
@@ -181,7 +191,7 @@
 			disabled={loading}
 			aria-label="Next week"
 		>
-			<span class="hidden sm:inline">Week {scheduleData.currentWeek + 1}</span>
+			<span class="hidden sm:inline">Week {nextWeekTarget.week}</span>
 			<ChevronRight class="size-4" />
 		</button>
 	</div>
@@ -202,7 +212,7 @@
 	{/if}
 
 	<!-- Entries -->
-	{#if scheduleData.entries.length === 0}
+	{#if entriesByWeekday.size === 0}
 		<div
 			class="rounded-box border-base-content/20 bg-base-300/30 text-base-content/60 flex items-center justify-center gap-2 border border-dashed p-2"
 		>
@@ -296,7 +306,7 @@
 										<!-- Title -->
 										{#if entry.animeSeasons && entry.animeSeasons.length > 0}
 											<div class="flex flex-col gap-0">
-												{#each entry.animeSeasons.sort((a, b) => a.sequence - b.sequence) as animeSeason}
+												{#each entry.animeSeasons.toSorted((a, b) => a.sequence - b.sequence) as animeSeason}
 													<div>
 														<span>
 															{#if !entry.title}

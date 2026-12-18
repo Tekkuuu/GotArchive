@@ -47,13 +47,15 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		return error(401, 'Unauthorized');
 	}
 
-	const timeZone = parseTzParam(url.searchParams.get('tz')) ?? 'Europe/London';
+	const rawTz = url.searchParams.get('tz');
+	const timeZone = (rawTz?.trim() ? parseTzParam(rawTz) : null) ?? 'Europe/London';
 	const today = todayInZone(timeZone);
 
 	const parsed = parseDatecode(currentDatecode());
 	const data = parsed ? await getScheduleByWeek(parsed.year, parsed.week) : null;
 
-	const entries = (data?.entries ?? [])
+	const allEntries = [...(data?.entries ?? []), ...(data?.adjacentEntries ?? [])];
+	const entries = allEntries
 		.map((entry) => ({ entry, adjusted: applyTimezone(entry, timeZone) }))
 		.filter(({ adjusted }) => adjusted.date === today)
 		.map(({ entry }) => ({

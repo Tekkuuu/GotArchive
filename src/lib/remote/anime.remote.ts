@@ -94,7 +94,7 @@ export const updateAnime = form(AnimeUpdateFormSchema, async (data) => {
 			await tx
 				.update(schema.anime)
 				.set({
-					titleNative: data.titleNative || '',
+					...(data.titleNative !== undefined ? { titleNative: data.titleNative } : {}),
 					titleRomaji: data.titleRomaji || null,
 					titleEnglish: data.titleEnglish || null,
 					shortTitle: data.shortTitle || null,
@@ -102,8 +102,9 @@ export const updateAnime = form(AnimeUpdateFormSchema, async (data) => {
 				})
 				.where(eq(schema.anime.animeId, animeId));
 
+			// Reconcile genres; empty clears.
+			await tx.delete(schema.animeGenre).where(eq(schema.animeGenre.animeId, animeId));
 			if (data.genres.length > 0) {
-				await tx.delete(schema.animeGenre).where(eq(schema.animeGenre.animeId, animeId));
 				await tx
 					.insert(schema.animeGenre)
 					.values(data.genres.map((g) => ({ genreId: g.genreId, animeId })));

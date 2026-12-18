@@ -7,10 +7,20 @@ import { isoWeekDateRange } from '$lib/api/schedule/timezone';
 import { logger } from '$lib/server/logger';
 import type { SchedulePageData } from './types';
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ url }) => {
 	const now = new Date();
-	const currentYear = getISOWeekYear(now);
-	const currentWeek = getISOWeek(now);
+	const rawYear = Number(url.searchParams.get('year'));
+	const rawWeek = Number(url.searchParams.get('week'));
+	const hasValidParams =
+		Number.isInteger(rawYear) &&
+		rawYear >= 1900 &&
+		rawYear <= 2100 &&
+		Number.isInteger(rawWeek) &&
+		rawWeek >= 1 &&
+		rawWeek <= 53;
+
+	const currentYear = hasValidParams ? rawYear : getISOWeekYear(now);
+	const currentWeek = hasValidParams ? rawWeek : getISOWeek(now);
 
 	try {
 		const result = await getScheduleByWeek(currentYear, currentWeek);

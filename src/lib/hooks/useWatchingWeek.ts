@@ -47,7 +47,8 @@ export async function useWatchingWeek(datecode: string) {
 			and(
 				eq(schema.schedule.year, year),
 				eq(schema.schedule.week, week),
-				eq(schema.schedule.preview, false)
+				eq(schema.schedule.preview, false),
+				eq(schema.scheduleEntry.isCancelled, false)
 			)
 		)
 		.orderBy(

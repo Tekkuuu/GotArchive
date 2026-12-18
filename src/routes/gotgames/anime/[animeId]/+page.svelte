@@ -154,7 +154,7 @@
 		</div>
 
 		<div class="mt-2 grid grid-cols-1 {seasons.length !== 1 ? 'lg:grid-cols-2' : ''} gap-2">
-			{#each seasons.sort((a, b) => a.sequence - b.sequence) as season (season.animeSeasonId)}
+			{#each seasons.toSorted((a, b) => a.sequence - b.sequence) as season (season.animeSeasonId)}
 				{@const image = getAnimeImage(season.anilistId)}
 				<div
 					class="card {mqMaxSm.current ? 'image-full' : 'sm:card-side'} bg-base-200 shadow-md"

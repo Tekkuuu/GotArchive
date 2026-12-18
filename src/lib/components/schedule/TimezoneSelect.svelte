@@ -24,12 +24,10 @@
 
 	const tzStore = getTimeZoneStore();
 	const browserZone = $derived(browser ? browserTimeZone() : null);
-	/** True when no explicit `?tz=` param is set (the persisted store wins). */
-	const isAuto = $derived(!raw?.trim());
+	/** True when neither `?tz=` nor a persisted manual zone is set. */
+	const isAuto = $derived(!raw?.trim() && !tzStore.value);
 	const autoLabel = $derived(browserZone ? `Auto (${browserZone})` : 'Auto (browser timezone)');
-	const effective = $derived(
-		raw?.trim() ? (resolveTimeZone(raw) ?? DEFAULT_TIME_ZONE) : (tzStore.value ?? DEFAULT_TIME_ZONE)
-	);
+	const effective = $derived(resolveTimeZone(raw) ?? DEFAULT_TIME_ZONE);
 	const shortLabel = $derived(tzAbbreviation(effective) ?? effective);
 
 	function pick(value: string): void {
@@ -43,13 +41,17 @@
 
 {#snippet options()}
 	<li>
-		<button type="button" class:menu-active={isAuto} onclick={() => pick('auto')}
-			>{autoLabel}</button
-		>
+		<button type="button" class:menu-active={isAuto} onclick={() => pick('auto')}>
+			{autoLabel}
+		</button>
 	</li>
 	{#each TIME_ZONE_OPTIONS as zone}
 		<li>
-			<button type="button" class:menu-active={raw === zone} onclick={() => pick(zone)}>
+			<button
+				type="button"
+				class:menu-active={!isAuto && effective === zone}
+				onclick={() => pick(zone)}
+			>
 				{zone.replace('_', ' ')}
 			</button>
 		</li>

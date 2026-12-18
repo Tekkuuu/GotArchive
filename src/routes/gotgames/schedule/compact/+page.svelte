@@ -127,7 +127,7 @@
 									<div class="font-mplus2 min-w-0 flex-1 text-xl leading-snug font-bold">
 										{#if entry.animeSeasons && entry.animeSeasons.length > 0}
 											<div class="flex flex-col gap-2">
-												{#each entry.animeSeasons.sort((a, b) => a.sequence - b.sequence) as animeSeason}
+												{#each entry.animeSeasons.toSorted((a, b) => a.sequence - b.sequence) as animeSeason}
 													<div class="flex flex-wrap items-baseline gap-x-1.5">
 														<span
 															class={[entry.isCancelled && 'line-through decoration-red-500']}

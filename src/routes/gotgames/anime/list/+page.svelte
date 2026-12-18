@@ -65,8 +65,10 @@
 		return malId ? `https://myanimelist.net/anime/${malId}` : null;
 	}
 
+	const imageById = $derived(new Map(images.value.map((x) => [x.id, x])));
+
 	function getAnimeImage(anilistId: number | null) {
-		return images.value.find((x) => x.id === anilistId);
+		return anilistId ? imageById.get(anilistId) : undefined;
 	}
 
 	function handleListItemHover(event: MouseEvent, animeId: string) {
@@ -301,7 +303,7 @@
 
 	<!-- List -->
 	<ul class="list bg-base-100 rounded-box mb-2 shadow-md">
-		{#each filteredAnime.slice(0, displayAmount) as anime}
+		{#each filteredAnime.slice(0, displayAmount) as anime (anime.animeId)}
 			{@render animeListRow(anime)}
 		{/each}
 	</ul>

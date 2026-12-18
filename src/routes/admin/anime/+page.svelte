@@ -83,9 +83,11 @@
 
 	let filteredAnime = $derived(filterSearch(data.anime, searchQuery, searchFields, fuzzyMatch));
 
+	const imageById = $derived(new Map(images.value.map((x) => [x.id, x])));
+
 	function getAnimeImage(anilistId: number | null) {
 		if (!anilistId) return null;
-		return images.value.find((x) => x.id === anilistId);
+		return imageById.get(anilistId);
 	}
 
 	function getTitle(anime: Anime['series']): string {

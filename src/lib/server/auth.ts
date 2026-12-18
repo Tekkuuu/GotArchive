@@ -96,10 +96,10 @@ export type User = typeof auth.$Infer.Session.user;
 
 const STAFF_ROLES = ['admin', 'moderator'] as const;
 
-/** Asserts staff session. @returns Session. */
+/** Asserts staff session. @returns Session user. */
 export async function requireStaff() {
-	const { request } = getRequestEvent();
-	const user = (await auth.api.getSession({ headers: request.headers }))?.user;
+	const { locals } = getRequestEvent();
+	const user = locals.user;
 
 	if (!user || !STAFF_ROLES.includes(user.role as (typeof STAFF_ROLES)[number])) {
 		logger.warn('Unauthorized access attempt to remote function', {

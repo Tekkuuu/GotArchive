@@ -22,10 +22,17 @@ export const load: PageServerLoad = async () => {
 	weekStartLabel = labels.start;
 	weekEndLabel = labels.end;
 
-	try {
-		const datecode = `${year}${week < 10 ? '0' + week.toString() : week}`;
-		watching = await useWatchingWeek(datecode);
-	} catch (err) {
+	const datecode = `${year}${week < 10 ? '0' + week.toString() : week}`;
+
+	const [watchingResult, scheduleResult] = await Promise.allSettled([
+		useWatchingWeek(datecode),
+		getScheduleByWeek(year, week, { includeAdjacent: false })
+	]);
+
+	if (watchingResult.status === 'fulfilled') {
+		watching = watchingResult.value;
+	} else {
+		const err = watchingResult.reason;
 		logger.error('Failed to fetch watching week data', {
 			source: 'homePage',
 			error: err instanceof Error ? err.message : String(err)
@@ -33,14 +40,14 @@ export const load: PageServerLoad = async () => {
 		errors.push('Failed to load weekly schedule');
 	}
 
-	try {
-		const schedule = await getScheduleByWeek(year, week);
+	if (scheduleResult.status === 'fulfilled') {
 		const today = format(now, 'yyyy-MM-dd');
-		upcoming = (schedule?.entries ?? [])
+		upcoming = (scheduleResult.value?.entries ?? [])
 			.filter((entry) => !entry.isCancelled && entry.date >= today)
 			.sort((a, b) => `${a.date}${a.time ?? ''}`.localeCompare(`${b.date}${b.time ?? ''}`))
 			.slice(0, 3);
-	} catch (err) {
+	} else {
+		const err = scheduleResult.reason;
 		logger.error('Failed to fetch upcoming entries', {
 			source: 'homePage',
 			error: err instanceof Error ? err.message : String(err)

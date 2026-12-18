@@ -72,7 +72,6 @@ export const load: LayoutServerLoad = async () => {
 			.innerJoin(mainSeason, eq(mainSeason.animeId, schema.anime.animeId))
 			.innerJoin(schema.animeGenre, eq(schema.anime.animeId, schema.animeGenre.animeId))
 			.innerJoin(schema.genre, eq(schema.genre.genreId, schema.animeGenre.genreId))
-			.leftJoin(schema.animeLink, eq(schema.animeLink.animeId, schema.anime.animeId))
 			.groupBy(
 				schema.anime.animeId,
 				schema.anime.titleNative,

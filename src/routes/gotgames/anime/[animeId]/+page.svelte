@@ -36,8 +36,10 @@
 		return malId ? `https://myanimelist.net/anime/${malId}` : null;
 	}
 
+	const imageById = $derived(new Map(images.value.map((x) => [x.id, x])));
+
 	function getAnimeImage(anilistId: number | null) {
-		return images.value.find((x) => x.id === anilistId);
+		return anilistId ? imageById.get(anilistId) : undefined;
 	}
 
 	onMount(() => {
@@ -60,7 +62,7 @@
 
 <div class="container mx-auto max-w-7xl p-2">
 	{#if anime}
-		{@const headerImage = images.value.find((x) => x.id === anime.external.anilistId)}
+		{@const headerImage = getAnimeImage(anime.external.anilistId)}
 		<!-- Header -->
 		<div class="card bg-base-200 shadow-lg" transition:fade={{ duration: 150 }}>
 			<figure class="h-48 md:h-64">

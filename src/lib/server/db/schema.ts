@@ -2,6 +2,7 @@ import {
 	pgTable,
 	primaryKey,
 	foreignKey,
+	index,
 	pgEnum,
 	uuid,
 	text,
@@ -244,7 +245,9 @@ export const scheduleEntry = pgTable(
 			name: 'schedule_fk',
 			columns: [table.scheduleId],
 			foreignColumns: [schedule.scheduleId]
-		}).onDelete('cascade')
+		}).onDelete('cascade'),
+		index('schedule_entry_schedule_id_idx').on(table.scheduleId),
+		index('schedule_entry_date_idx').on(table.date)
 	]
 );
 
@@ -266,7 +269,8 @@ export const scheduleEntryAnimeSeason = pgTable(
 			name: 'anime_season_fk',
 			columns: [table.animeSeasonId],
 			foreignColumns: [animeSeason.animeSeasonId]
-		}).onDelete('cascade')
+		}).onDelete('cascade'),
+		index('schedule_entry_anime_season_season_id_idx').on(table.animeSeasonId)
 	]
 );
 
@@ -323,45 +327,60 @@ export const bauthUser = bauthSchema.table('user', {
 	updatedAt: timestamp('updated_at').notNull().defaultNow()
 });
 
-export const bauthSession = bauthSchema.table('session', {
-	id: text('id').primaryKey(),
-	expiresAt: timestamp('expires_at').notNull(),
-	token: text('token').notNull().unique(),
-	createdAt: timestamp('created_at').notNull().defaultNow(),
-	updatedAt: timestamp('updated_at').notNull().defaultNow(),
-	ipAddress: text('ip_address'),
-	userAgent: text('user_agent'),
-	userId: text('user_id')
-		.notNull()
-		.references(() => bauthUser.id, { onDelete: 'cascade' })
-});
+export const bauthSession = bauthSchema.table(
+	'session',
+	{
+		id: text('id').primaryKey(),
+		expiresAt: timestamp('expires_at').notNull(),
+		token: text('token').notNull().unique(),
+		createdAt: timestamp('created_at').notNull().defaultNow(),
+		updatedAt: timestamp('updated_at').notNull().defaultNow(),
+		ipAddress: text('ip_address'),
+		userAgent: text('user_agent'),
+		userId: text('user_id')
+			.notNull()
+			.references(() => bauthUser.id, { onDelete: 'cascade' })
+	},
+	(table) => [index('bauth_session_user_id_idx').on(table.userId)]
+);
 
-export const bauthAccount = bauthSchema.table('account', {
-	id: text('id').primaryKey(),
-	accountId: text('account_id').notNull(),
-	providerId: text('provider_id').notNull(),
-	userId: text('user_id')
-		.notNull()
-		.references(() => bauthUser.id, { onDelete: 'cascade' }),
-	accessToken: text('access_token'),
-	refreshToken: text('refresh_token'),
-	idToken: text('id_token'),
-	accessTokenExpiresAt: timestamp('access_token_expires_at'),
-	refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
-	scope: text('scope'),
-	password: text('password'),
-	createdAt: timestamp('created_at').notNull().defaultNow(),
-	updatedAt: timestamp('updated_at').notNull().defaultNow()
-});
+export const bauthAccount = bauthSchema.table(
+	'account',
+	{
+		id: text('id').primaryKey(),
+		accountId: text('account_id').notNull(),
+		providerId: text('provider_id').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => bauthUser.id, { onDelete: 'cascade' }),
+		accessToken: text('access_token'),
+		refreshToken: text('refresh_token'),
+		idToken: text('id_token'),
+		accessTokenExpiresAt: timestamp('access_token_expires_at'),
+		refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
+		scope: text('scope'),
+		password: text('password'),
+		createdAt: timestamp('created_at').notNull().defaultNow(),
+		updatedAt: timestamp('updated_at').notNull().defaultNow()
+	},
+	(table) => [
+		index('bauth_account_user_id_idx').on(table.userId),
+		index('bauth_account_provider_account_idx').on(table.providerId, table.accountId)
+	]
+);
 
-export const bauthVerification = bauthSchema.table('verification', {
-	id: text('id').primaryKey(),
-	identifier: text('identifier').notNull(),
-	value: text('value').notNull(),
-	expiresAt: timestamp('expires_at').notNull(),
-	createdAt: timestamp('created_at').defaultNow(),
-	updatedAt: timestamp('updated_at').defaultNow()
-});
+export const bauthVerification = bauthSchema.table(
+	'verification',
+	{
+		id: text('id').primaryKey(),
+		identifier: text('identifier').notNull(),
+		value: text('value').notNull(),
+		expiresAt: timestamp('expires_at').notNull(),
+		createdAt: timestamp('created_at').defaultNow(),
+		updatedAt: timestamp('updated_at').defaultNow()
+	},
+	(table) => [index('bauth_verification_identifier_idx').on(table.identifier)]
+);
 
 // ---------------------------------------------------------------------------
 // Discord announcement integration

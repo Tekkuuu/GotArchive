@@ -96,6 +96,8 @@
 		if (emblaApi) selectedIndex = emblaApi.selectedScrollSnap();
 	}
 
+	const imageById = $derived(new Map(images.value.map((i) => [i.id, i])));
+
 	function scrollTo(index: number) {
 		emblaApi?.scrollTo(index);
 	}
@@ -103,9 +105,8 @@
 
 {#snippet card(entry: WatchingEntry)}
 	{@const anilistId = entry.anilistId}
-	{@const src =
-		images.value.find((i) => i.id === anilistId)?.coverImage.extraLarge ??
-		images.value.find((i) => i.id === anilistId)?.coverImage.medium}
+	{@const image = anilistId ? imageById.get(anilistId) : undefined}
+	{@const src = image?.coverImage.extraLarge ?? image?.coverImage.medium}
 	<a
 		href="/gotgames/anime/{entry.animeId}"
 		class="card bg-base-300 w-68 shadow-sm transition-all duration-150 hover:scale-[102%]"

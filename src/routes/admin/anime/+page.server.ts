@@ -7,78 +7,69 @@ import {
 	type AnimeSeasonMetadata,
 	type Genre
 } from '$lib/server/db';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+
+type AdminSeason = AnimeSeason & Omit<AnimeSeasonMetadata, 'animeSeasonId'>;
 
 export const load: PageServerLoad = async () => {
-	// FILTER+coalesce yields [] when no rows; without it null-object rows survive array_remove.
-	const anime = await db
-		.select({
-			series: schema.anime,
-			genres: sql<Array<Genre>>`
-			coalesce(
-				array_remove(
-					array_agg(distinct json_build_object('genreId', ${schema.genre.genreId}, 'name', ${schema.genre.name})::jsonb)
-						FILTER (WHERE ${schema.genre.genreId} IS NOT NULL),
-					null
-				),
-				'{}'::jsonb[]
-			)
-		`.as('genres'),
-			links: sql<Array<AnimeLink>>`
-      coalesce(
-        array_remove(
-          array_agg(distinct json_build_object(
-            'url', ${schema.animeLink.url},
-            'platformId', ${schema.animeLink.platformId},
-            'note', ${schema.animeLink.note}
-          )::jsonb)
-            FILTER (WHERE ${schema.animeLink.url} IS NOT NULL),
-          null
-        ),
-        '{}'::jsonb[]
-      )
-      `.as('links'),
-			seasons: sql<Array<AnimeSeason & Omit<AnimeSeasonMetadata, 'animeSeasonId'>>>`
-			coalesce(
-				array_remove(
-					array_agg(
-						distinct json_build_object(
-							'animeSeasonId', ${schema.animeSeason.animeSeasonId},
-							'sequence', ${schema.animeSeason.sequence},
-							'format', ${schema.animeSeason.format},
-							'titleNative', ${schema.animeSeason.titleNative},
-							'titleRomaji', ${schema.animeSeason.titleRomaji},
-							'titleEnglish', ${schema.animeSeason.titleEnglish},
-							'shortTitle', ${schema.animeSeason.shortTitle},
-							'season', ${schema.animeSeason.season},
-							'year', ${schema.animeSeason.year},
-							'episodes', ${schema.animeSeason.episodes},
-							'episodeProgress', ${schema.animeSeason.episodeProgress},
-              'anilistId', ${schema.animeSeasonMetadata.anilistId},
-              'malId', ${schema.animeSeasonMetadata.malId},
-              'note', ${schema.animeSeasonMetadata.note}
-						)::jsonb
-					)
-						FILTER (WHERE ${schema.animeSeason.animeSeasonId} IS NOT NULL),
-					null
-				),
-				'{}'::jsonb[]
-			)
-		`.as('seasons')
-		})
-		.from(schema.anime)
-		.leftJoin(schema.animeLink, eq(schema.anime.animeId, schema.animeLink.animeId))
-		.leftJoin(schema.animeGenre, eq(schema.anime.animeId, schema.animeGenre.animeId))
-		.leftJoin(schema.genre, eq(schema.animeGenre.genreId, schema.genre.genreId))
-		.leftJoin(schema.animeSeason, eq(schema.anime.animeId, schema.animeSeason.animeId))
-		.leftJoin(
-			schema.animeSeasonMetadata,
-			eq(schema.animeSeason.animeSeasonId, schema.animeSeasonMetadata.animeSeasonId)
-		)
-		.groupBy(schema.anime.animeId);
+	const [seriesRows, genreRows, linkRows, seasonRows, genres, platforms] = await Promise.all([
+		db.select().from(schema.anime),
+		db
+			.select({
+				animeId: schema.animeGenre.animeId,
+				genreId: schema.genre.genreId,
+				name: schema.genre.name
+			})
+			.from(schema.animeGenre)
+			.innerJoin(schema.genre, eq(schema.animeGenre.genreId, schema.genre.genreId)),
+		db.select().from(schema.animeLink),
+		db
+			.select({
+				season: schema.animeSeason,
+				metadata: schema.animeSeasonMetadata
+			})
+			.from(schema.animeSeason)
+			.leftJoin(
+				schema.animeSeasonMetadata,
+				eq(schema.animeSeason.animeSeasonId, schema.animeSeasonMetadata.animeSeasonId)
+			),
+		db.select().from(schema.genre),
+		db.select().from(schema.platform)
+	]);
 
-	const genres = await db.select().from(schema.genre);
-	const platforms = await db.select().from(schema.platform);
+	const genresByAnime = new Map<string, Genre[]>();
+	for (const row of genreRows) {
+		const list = genresByAnime.get(row.animeId) ?? [];
+		list.push({ genreId: row.genreId, name: row.name });
+		genresByAnime.set(row.animeId, list);
+	}
+
+	const linksByAnime = new Map<string, AnimeLink[]>();
+	for (const row of linkRows) {
+		const list = linksByAnime.get(row.animeId) ?? [];
+		list.push(row);
+		linksByAnime.set(row.animeId, list);
+	}
+
+	const seasonsByAnime = new Map<string, AdminSeason[]>();
+	for (const { season, metadata } of seasonRows) {
+		const list = seasonsByAnime.get(season.animeId) ?? [];
+		list.push({
+			...season,
+			animeSeasonMetadataId: metadata?.animeSeasonMetadataId ?? '',
+			anilistId: metadata?.anilistId ?? null,
+			malId: metadata?.malId ?? null,
+			note: metadata?.note ?? null
+		});
+		seasonsByAnime.set(season.animeId, list);
+	}
+
+	const anime = seriesRows.map((series) => ({
+		series,
+		genres: genresByAnime.get(series.animeId) ?? [],
+		links: linksByAnime.get(series.animeId) ?? [],
+		seasons: seasonsByAnime.get(series.animeId) ?? []
+	}));
 
 	return { anime, genres, platforms };
 };

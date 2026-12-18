@@ -48,11 +48,17 @@ export async function generateEntries(
 		.groupBy(schema.scheduleSlot.scheduleSlotId, schema.anime.animeId)
 		.orderBy(schema.scheduleSlot.dayOfWeek, schema.scheduleSlot.time);
 
-	const animeSeasons = await db.select().from(schema.animeSeason);
-
 	const animeIdsInSlots = [
 		...new Set(slots.map((s) => s.slot.animeId).filter((id): id is string => id !== null))
 	];
+
+	const animeSeasons =
+		animeIdsInSlots.length > 0
+			? await db
+					.select()
+					.from(schema.animeSeason)
+					.where(inArray(schema.animeSeason.animeId, animeIdsInSlots))
+			: [];
 
 	// Starting point per anime.
 	const previousProgress = new Map<string, PreviousProgress>();

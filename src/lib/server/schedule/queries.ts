@@ -216,7 +216,11 @@ async function fetchEntriesByWeek(year: number, week: number): Promise<ScheduleE
  * @param week - ISO week.
  * @returns Schedule or null.
  */
-export async function getScheduleByWeek(year: number, week: number): Promise<ScheduleData | null> {
+export async function getScheduleByWeek(
+	year: number,
+	week: number,
+	{ includeAdjacent = true }: { includeAdjacent?: boolean } = {}
+): Promise<ScheduleData | null> {
 	const [scheduleData] = await db
 		.select()
 		.from(schema.schedule)
@@ -233,19 +237,28 @@ export async function getScheduleByWeek(year: number, week: number): Promise<Sch
 		return null;
 	}
 
-	const anchorDate = new Date(Date.UTC(year, 0, 4));
-	const anchorDowISO = (anchorDate.getUTCDay() + 6) % 7;
-	const week1Mon = new Date(anchorDate.getTime() - anchorDowISO * 86_400_000);
-	const weekMon = new Date(week1Mon.getTime() + (week - 1) * 7 * 86_400_000);
+	let currentEntries: ScheduleEntryData[];
+	let adjacentEntries: ScheduleEntryData[] = [];
 
-	const prevWeekDate = subWeeks(weekMon, 1);
-	const nextWeekDate = addWeeks(weekMon, 1);
+	if (includeAdjacent) {
+		const anchorDate = new Date(Date.UTC(year, 0, 4));
+		const anchorDowISO = (anchorDate.getUTCDay() + 6) % 7;
+		const week1Mon = new Date(anchorDate.getTime() - anchorDowISO * 86_400_000);
+		const weekMon = new Date(week1Mon.getTime() + (week - 1) * 7 * 86_400_000);
 
-	const [currentEntries, prevEntries, nextEntries] = await Promise.all([
-		fetchEntriesForSchedule(scheduleData.scheduleId),
-		fetchEntriesByWeek(getISOWeekYear(prevWeekDate), getISOWeek(prevWeekDate)),
-		fetchEntriesByWeek(getISOWeekYear(nextWeekDate), getISOWeek(nextWeekDate))
-	]);
+		const prevWeekDate = subWeeks(weekMon, 1);
+		const nextWeekDate = addWeeks(weekMon, 1);
+
+		const [current, prevEntries, nextEntries] = await Promise.all([
+			fetchEntriesForSchedule(scheduleData.scheduleId),
+			fetchEntriesByWeek(getISOWeekYear(prevWeekDate), getISOWeek(prevWeekDate)),
+			fetchEntriesByWeek(getISOWeekYear(nextWeekDate), getISOWeek(nextWeekDate))
+		]);
+		currentEntries = current;
+		adjacentEntries = [...prevEntries, ...nextEntries];
+	} else {
+		currentEntries = await fetchEntriesForSchedule(scheduleData.scheduleId);
+	}
 
 	return {
 		schedule: {
@@ -258,7 +271,7 @@ export async function getScheduleByWeek(year: number, week: number): Promise<Sch
 		weekRange: formatWeekRange(scheduleData.year, scheduleData.week),
 		weekDateRange: isoWeekDateRange(year, week),
 		entries: currentEntries,
-		adjacentEntries: [...prevEntries, ...nextEntries]
+		adjacentEntries
 	};
 }
 

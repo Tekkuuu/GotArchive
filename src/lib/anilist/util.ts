@@ -1,16 +1,36 @@
 import { compact } from 'lodash-es';
 
-/**
- * Builds image query.
- * @param ids - Media ids.
- * @returns Query string.
- */
-export function anilistImageQueryBuilder(ids: Array<number>): string {
-	const blocks = ids.map((id, i) => {
-		return `cover${i}: Media(id: ${id}) { id coverImage { extraLarge medium } bannerImage }`;
-	});
+export const ANILIST_PAGE_SIZE = 50;
 
-	return `query { ${blocks.join(', ')} }`;
+/**
+ * Builds paginated image query and variables.
+ * @param ids - Media ids.
+ * @param page - Page number.
+ * @returns Query string and variables.
+ */
+export function anilistImageQueryBuilder(ids: Array<number>, page = 1) {
+	return {
+		query: `query ($ids: [Int], $page: Int, $perPage: Int) {
+			Page(page: $page, perPage: $perPage) {
+				pageInfo {
+					hasNextPage
+				}
+				media(id_in: $ids, type: ANIME) {
+					id
+					coverImage {
+						extraLarge
+						medium
+					}
+					bannerImage
+				}
+			}
+		}`,
+		variables: {
+			ids,
+			page,
+			perPage: Math.min(ids.length, ANILIST_PAGE_SIZE)
+		}
+	};
 }
 
 /**

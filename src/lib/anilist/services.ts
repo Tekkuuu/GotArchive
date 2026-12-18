@@ -43,19 +43,39 @@ export async function fetchAnimeSeason(id: number): Promise<AnimeSeason> {
 }
 
 export async function fetchAnimeImages(ids: number[]): Promise<CoverImage[]> {
+	if (ids.length === 0) return [];
+
 	if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {
 		throw new AppError(ERROR_CODES.anilist.INVALID_ID, {
 			context: { reason: 'One or more IDs provided were invalid.' }
 		});
 	}
 
-	const response = await fetchGraphQL<Record<string, Omit<CoverImage, 'expDate'>>>(
-		u.anilistImageQueryBuilder(ids)
-	);
+	const uniqueIds = Array.from(new Set(ids));
+	const results: Omit<CoverImage, 'expDate'>[] = [];
+	let page = 1;
+	let hasNextPage = true;
 
-	if (!response) return [];
+	while (hasNextPage) {
+		const { query, variables } = u.anilistImageQueryBuilder(uniqueIds, page);
+		const response = await fetchGraphQL<{
+			Page?: {
+				pageInfo?: { hasNextPage?: boolean | null } | null;
+				media?: Array<Omit<CoverImage, 'expDate'> | null> | null;
+			} | null;
+		}>(query, variables);
 
-	return Object.values(response).map((item) => ({ ...item, expDate: addDays(new Date(), 7) }));
+		const media = response?.Page?.media ?? [];
+		for (const item of media) {
+			if (item) results.push(item);
+		}
+
+		hasNextPage = Boolean(response?.Page?.pageInfo?.hasNextPage);
+		page += 1;
+	}
+
+	const expDate = addDays(new Date(), 7);
+	return results.map((item) => ({ ...item, expDate }));
 }
 
 export const services = {

@@ -7,7 +7,7 @@
 	import { Clock, Edit, Info, Plus, Save, Trash2, TriangleAlert } from 'lucide-svelte';
 	import { parseISO } from 'date-fns';
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import {
 		AddScheduleEntry,
 		EditScheduleEntry,
@@ -91,9 +91,10 @@
 
 	const weekdayNames = DAY_NAMES;
 
-	function openEditModal(index: number) {
+	async function openEditModal(index: number) {
 		editingEntryIndex = index;
 		editModalKey++;
+		await tick();
 		modalUtils.openModal('edit-schedule-entry-modal');
 	}
 

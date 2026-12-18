@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
+	import { tick } from 'svelte';
 	import { Plus, Calendar, Power, Info, ChevronDown } from 'lucide-svelte';
 	import { DAY_NAMES } from './util';
 	import { formatTime as formatTimeRaw } from '$lib/util/scheduleEntry';
@@ -54,7 +55,7 @@
 
 	let showInactive = $state(false);
 
-	function openDuplicateModal(slotData: SlotRow) {
+	async function openDuplicateModal(slotData: SlotRow) {
 		const { slot, platforms: slotPlatforms } = slotData;
 
 		const validPlatformNames = (slotPlatforms || []).filter(
@@ -84,10 +85,11 @@
 		};
 
 		addModalKey++;
+		await tick();
 		modalUtils.openModal(addSlotId);
 	}
 
-	function openEditModal(slotData: SlotRow) {
+	async function openEditModal(slotData: SlotRow) {
 		const { slot, anime, platforms: slotPlatforms } = slotData;
 
 		const validPlatformNames = (slotPlatforms || []).filter(
@@ -119,6 +121,7 @@
 		};
 
 		editModalKey++;
+		await tick();
 		modalUtils.openModal(editSlotId);
 	}
 
@@ -168,9 +171,10 @@
 
 	<button
 		class="btn btn-primary my-2 w-full"
-		onclick={() => {
+		onclick={async () => {
 			addModalState = undefined;
 			addModalKey++;
+			await tick();
 			modalUtils.openModal(addSlotId);
 		}}
 	>

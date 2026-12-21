@@ -18,13 +18,30 @@ export const createScheduleSlot = command(AddScheduleSlotSchema, async (data) =>
 
 	try {
 		await db.transaction(async (tx) => {
-			const { duplicateToDays, platforms, ...pureSlot } = data;
+			const { duplicateToDays, platforms, anime, ...pureSlot } = data;
 
 			const days = [...new Set([data.dayOfWeek, ...duplicateToDays])].sort((a, b) => a - b);
 
 			const slots = days.map((day) => ({ ...pureSlot, dayOfWeek: day }));
 
 			const insertedSlots = await tx.insert(schema.scheduleSlot).values(slots).returning();
+
+			const uniqueAnime = anime.filter(
+				(item, index, arr) => arr.findIndex((x) => x.animeId === item.animeId) === index
+			);
+
+			if (uniqueAnime.length > 0) {
+				await tx.insert(schema.scheduleSlotAnime).values(
+					insertedSlots.flatMap((slot) =>
+						uniqueAnime.map((item, position) => ({
+							scheduleSlotId: slot.scheduleSlotId,
+							animeId: item.animeId,
+							episodeCount: item.episodeCount,
+							position
+						}))
+					)
+				);
+			}
 
 			if (platforms.length > 0) {
 				await tx.insert(schema.scheduleSlotPlatform).values(
@@ -50,7 +67,7 @@ export const createScheduleSlot = command(AddScheduleSlotSchema, async (data) =>
 export const updateScheduleSlot = command(UpdateScheduleSlotSchema, async (data) => {
 	await requireStaff();
 
-	const { slotId, platforms, ...updateData } = data;
+	const { slotId, platforms, anime, ...updateData } = data;
 
 	try {
 		await db.transaction(async (tx) => {
@@ -58,6 +75,25 @@ export const updateScheduleSlot = command(UpdateScheduleSlotSchema, async (data)
 				.update(schema.scheduleSlot)
 				.set(updateData)
 				.where(eq(schema.scheduleSlot.scheduleSlotId, slotId));
+
+			await tx
+				.delete(schema.scheduleSlotAnime)
+				.where(eq(schema.scheduleSlotAnime.scheduleSlotId, slotId));
+
+			const uniqueAnime = anime.filter(
+				(item, index, arr) => arr.findIndex((x) => x.animeId === item.animeId) === index
+			);
+
+			if (uniqueAnime.length > 0) {
+				await tx.insert(schema.scheduleSlotAnime).values(
+					uniqueAnime.map((item, position) => ({
+						scheduleSlotId: slotId,
+						animeId: item.animeId,
+						episodeCount: item.episodeCount,
+						position
+					}))
+				);
+			}
 
 			await tx
 				.delete(schema.scheduleSlotPlatform)

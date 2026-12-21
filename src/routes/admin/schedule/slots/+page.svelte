@@ -31,14 +31,10 @@
 		data: z.infer<typeof EditScheduleSlotSchema> | null;
 		slotId: string | null;
 		slotType: string | null;
-		animeTitle: string | null;
-		animeId: string;
 	}>({
 		data: null,
 		slotId: null,
-		slotType: null,
-		animeTitle: null,
-		animeId: ''
+		slotType: null
 	});
 
 	const slots = $derived(data.slots);
@@ -56,7 +52,7 @@
 	let showInactive = $state(false);
 
 	async function openDuplicateModal(slotData: SlotRow) {
-		const { slot, platforms: slotPlatforms } = slotData;
+		const { slot, anime, platforms: slotPlatforms } = slotData;
 
 		const validPlatformNames = (slotPlatforms || []).filter(
 			(name): name is string => name !== null
@@ -72,11 +68,13 @@
 			dayOfWeek: slot.dayOfWeek,
 			time: slot.time,
 			type: slot.type,
-			animeId: slot.animeId,
+			anime: anime.map((a) => ({ animeId: a.animeId, episodeCount: a.episodeCount })),
 			title: slot.title,
 			description: slot.description,
 			logoUrl: slot.logoUrl,
-			episodeCount: slot.episodeCount,
+			logoText: slot.logoText,
+			logoIconId: slot.logoIconId,
+			logoColor: slot.logoColor,
 			cancelledText: slot.cancelledText,
 			note: slot.note,
 			isActive: true,
@@ -106,18 +104,19 @@
 			data: {
 				dayOfWeek: slot.dayOfWeek,
 				time: slot.time,
+				anime: anime.map((a) => ({ animeId: a.animeId, episodeCount: a.episodeCount })),
 				title: slot.title,
 				description: slot.description,
 				logoUrl: slot.logoUrl,
-				episodeCount: slot.episodeCount,
+				logoText: slot.logoText,
+				logoIconId: slot.logoIconId,
+				logoColor: slot.logoColor,
 				cancelledText: slot.cancelledText,
 				note: slot.note,
 				platforms
 			},
 			slotId: slot.scheduleSlotId,
-			slotType: slot.type,
-			animeTitle: anime?.titleEnglish || anime?.titleRomaji || anime?.titleNative || null,
-			animeId: slot.animeId || ''
+			slotType: slot.type
 		};
 
 		editModalKey++;
@@ -297,6 +296,7 @@
 		data={addModalState}
 		availableAnime={data.anime}
 		platforms={data.platforms}
+		logoIcons={data.logoIcons}
 	/>
 {/key}
 
@@ -306,7 +306,8 @@
 		data={editModalState.data}
 		slotId={editModalState.slotId}
 		slotType={editModalState.slotType}
-		anime={{ animeTitle: editModalState.animeTitle, animeId: editModalState.animeId }}
+		availableAnime={data.anime}
 		platforms={data.platforms}
+		logoIcons={data.logoIcons}
 	/>
 {/key}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Cog, Calendar, Film, Clock } from 'lucide-svelte';
+	import { Cog, Calendar, Film, Clock, Sparkles } from 'lucide-svelte';
 </script>
 
 <svelte:head>
@@ -33,6 +33,10 @@
 
 {#snippet slotsIcon()}
 	<Clock class="size-5" />
+{/snippet}
+
+{#snippet logoIconsIcon()}
+	<Sparkles class="size-5" />
 {/snippet}
 
 {#snippet discordIcon()}
@@ -80,6 +84,12 @@
 						'Schedule Slots',
 						'Manage schedule slots',
 						slotsIcon
+					)}
+					{@render adminLink(
+						'/admin/icons',
+						'Logo Icons',
+						'Manage reusable SVG icons for schedule & slot logos',
+						logoIconsIcon
 					)}
 					{@render adminLink(
 						'/admin/discord',

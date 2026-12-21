@@ -21,6 +21,7 @@
 	import TimezoneSelect from '$lib/components/schedule/TimezoneSelect.svelte';
 	import { SocialsCorner } from '$lib/components/ui/socials';
 	import { getThemeStore, AVAILABLE_THEMES, type Theme } from '$lib/stores';
+	import { isStaffRole } from '$lib/enums';
 	import { session, signOut } from '$lib/auth';
 
 	let { children, data }: LayoutProps = $props();
@@ -40,10 +41,7 @@
 		signOut();
 	}
 
-	const isAdmin = $derived(
-		($session.data?.user as { role?: string })?.role === 'admin' ||
-			($session.data?.user as { role?: string })?.role === 'moderator'
-	);
+	const isAdmin = $derived(isStaffRole(($session.data?.user as { role?: string })?.role));
 
 	const dockItems = $derived([
 		{ route: '/', icon: Home, label: 'Home' },

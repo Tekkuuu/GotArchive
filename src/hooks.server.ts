@@ -4,6 +4,7 @@ import { sequence } from '@sveltejs/kit/hooks';
 import { auth } from '$lib/server/auth';
 import { logger } from '$lib/server/logger';
 import { AppError } from '$lib/errors';
+import { isStaffRole, type UserRole } from '$lib/enums';
 
 export const handleError: HandleServerError = ({ error, event, status }) => {
 	const requestContext = {
@@ -54,15 +55,13 @@ export const handleError: HandleServerError = ({ error, event, status }) => {
 export const authHandle: Handle = async ({ event, resolve }) => {
 	const session = await auth.api.getSession({ headers: event.request.headers });
 
-	event.locals.session = session ?? null;
-	event.locals.user = session?.user ?? null;
+	const sessionUser = session ? { ...session.user, role: session.user.role as UserRole } : null;
+	event.locals.session = session && sessionUser ? { ...session, user: sessionUser } : null;
+	event.locals.user = sessionUser;
 
 	const user = session?.user;
 
-	if (
-		event.url.pathname.startsWith('/admin') &&
-		(!user || !['admin', 'moderator'].includes(user.role))
-	) {
+	if (event.url.pathname.startsWith('/admin') && (!user || !isStaffRole(user.role))) {
 		logger.warn('Unauthorized access attempt', {
 			url: event.url.pathname,
 			userId: user?.id,

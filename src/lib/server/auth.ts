@@ -6,6 +6,7 @@ import { error } from '@sveltejs/kit';
 import { db } from './db';
 import * as schema from './db/schema';
 import { env } from '$env/dynamic/private';
+import { USER_ROLE_VALUES, isStaffRole } from '$lib/enums';
 import { logger } from './logger';
 
 const authSecret = env.BETTER_AUTH_SECRET;
@@ -66,7 +67,7 @@ export const auth = betterAuth({
 		additionalFields: {
 			role: {
 				type: 'string',
-				enum: ['user', 'moderator', 'admin'],
+				enum: [...USER_ROLE_VALUES],
 				defaultValue: 'user',
 				input: false
 			}
@@ -94,14 +95,12 @@ export const auth = betterAuth({
 export type Session = typeof auth.$Infer.Session.session;
 export type User = typeof auth.$Infer.Session.user;
 
-const STAFF_ROLES = ['admin', 'moderator'] as const;
-
 /** Asserts staff session. @returns Session user. */
 export async function requireStaff() {
 	const { locals } = getRequestEvent();
 	const user = locals.user;
 
-	if (!user || !STAFF_ROLES.includes(user.role as (typeof STAFF_ROLES)[number])) {
+	if (!user || !isStaffRole(user.role)) {
 		logger.warn('Unauthorized access attempt to remote function', {
 			userId: user?.id ?? null,
 			role: user?.role ?? null

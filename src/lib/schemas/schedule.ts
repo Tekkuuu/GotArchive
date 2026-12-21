@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import { entryTypeEnum, httpUrl } from './common';
+import { entryTypeEnum, hexColor, httpUrl } from './common';
 
 export const ScheduleDataSchema = z.object({
 	year: z.number().int().min(1900).max(2100, 'Year must be between 1900 and 2100'),
@@ -33,6 +33,9 @@ export const ScheduleEntrySchema = z.object({
 	time: z.string().nullable(),
 	note: z.string().max(1000, 'Note must be less than 1000 characters long').nullable(),
 	logoUrl: httpUrl.nullable(),
+	logoText: z.string().max(32, 'Logo text must be 32 characters or less').nullable().default(null),
+	logoIconId: z.uuid().nullable().default(null),
+	logoColor: hexColor.nullable().default(null),
 	title: z.string().nullable(),
 	description: z
 		.string()
@@ -57,15 +60,22 @@ const platform = z.object({
 	platformId: z.uuid()
 });
 
+export const SlotAnimeSchema = z.object({
+	animeId: z.uuid(),
+	episodeCount: z.number().int().positive()
+});
+
 export const AddScheduleSlotSchema = z.object({
 	dayOfWeek: z.number().int().min(0).max(6),
 	time: z.string().min(1).nullable(),
 	type: entryTypeEnum.nullable(),
-	animeId: z.uuid().nullable(),
+	anime: z.array(SlotAnimeSchema).default([]),
 	title: z.string().min(1).nullable(),
 	description: z.string().nullable(),
 	logoUrl: httpUrl.nullable(),
-	episodeCount: z.number().int().positive().nullable(),
+	logoText: z.string().max(32, 'Logo text must be 32 characters or less').nullable().default(null),
+	logoIconId: z.uuid().nullable().default(null),
+	logoColor: hexColor.nullable().default(null),
 	cancelledText: z.string().nullable(),
 	note: z.string().nullable(),
 	isActive: z.boolean().default(true),
@@ -76,8 +86,7 @@ export const AddScheduleSlotSchema = z.object({
 export const EditScheduleSlotSchema = AddScheduleSlotSchema.omit({
 	type: true,
 	duplicateToDays: true,
-	isActive: true,
-	animeId: true
+	isActive: true
 });
 
 export const AddScheduleEntrySchema = ScheduleEntrySchema;

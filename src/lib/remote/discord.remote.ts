@@ -6,18 +6,18 @@ import { db, schema } from '$lib/server/db';
 import { requireStaff } from '$lib/server/auth';
 import { AppError, ERROR_CODES } from '$lib/errors';
 import { sendScheduleUpdateToTarget } from '$lib/server/discord/sendUpdate';
+import { mentionTypeEnum } from '$lib/schemas';
 
 /** Discord announcement admin operations. */
 
 const snowflake = z.string().regex(/^\d{17,20}$/, 'Must be a Discord id');
-const MentionType = z.enum(['none', 'everyone', 'role']);
 
 const TargetFields = z.object({
 	guildId: snowflake,
 	channelId: snowflake,
 	label: z.string().trim().min(1, 'Label is required').max(100),
 	timeZone: z.string().trim().min(1, 'Time zone is required').max(100),
-	mentionType: MentionType.default('none'),
+	mentionType: mentionTypeEnum.default('none'),
 	mentionRoleId: snowflake.nullable().default(null),
 	enabled: z.boolean().default(true)
 });

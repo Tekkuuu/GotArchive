@@ -1,3 +1,4 @@
+import type { EntryType } from '$lib/enums';
 import type { IsoWeekDateRange } from '../timezone';
 
 /** Schedule datecode API types. */
@@ -38,10 +39,14 @@ export interface ScheduleEntryData {
 	date: string; // ISO date format "YYYY-MM-DD"
 	dayOfWeek: number; // 0=Monday, 6=Sunday (adjusted from DB 0=Sunday)
 	time: string | null; // "HH:MM:SS" or null
-	type: 'anime' | 'hololive' | 'game' | 'event' | 'sponsored' | 'misc';
+	type: EntryType;
 	title: string | null;
 	description: string | null;
 	logoUrl: string | null;
+	logoText: string | null;
+	logoIconId: string | null;
+	logoIconSvg: string | null;
+	logoColor: string | null;
 	note: string | null;
 	isCancelled: boolean;
 	cancelledText: string | null;

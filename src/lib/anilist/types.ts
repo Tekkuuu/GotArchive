@@ -1,3 +1,5 @@
+import type { Format, Season } from '$lib/enums';
+
 export type Title = {
 	native: string;
 	romaji: null | string;
@@ -14,8 +16,8 @@ export type AnimeSeason = {
 	id: number;
 	idMal: number | null;
 	title: Title;
-	format: 'TV' | 'TV_SHORT' | 'MOVIE' | 'SPECIAL' | 'OVA' | 'ONA' | 'MUSIC';
-	season: 'WINTER' | 'SPRING' | 'SUMMER' | 'FALL';
+	format: Format;
+	season: Season;
 	seasonYear: number;
 	episodes: number;
 	siteUrl: string;

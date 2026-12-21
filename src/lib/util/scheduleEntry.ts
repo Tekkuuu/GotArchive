@@ -1,10 +1,50 @@
-import type { AnimeSeason } from '$lib/server/db';
+import type { AnimeSeason, LogoIcon } from '$lib/server/db';
+import { entryTypeLabel } from '$lib/schemas';
 import { format } from 'date-fns';
 
 /** Minimal shape used for the shared anime/season selectors. */
 export interface SeasonSelection {
 	animeSeasonId: string;
 	episodes: string;
+}
+
+export interface NoStreamDefaults {
+	time: null;
+	title: string;
+	description: null;
+	logoUrl: null;
+	logoText: null;
+	logoIconId: string | null;
+	logoColor: null;
+	note: null;
+	cancelledText: null;
+}
+
+/**
+ * Defaults for a "No Stream" entry or slot. Uses the matching logo icon from
+ * the database when present; otherwise leaves all logo fields unset.
+ * @param logoIcons - Logo icons loaded from the database.
+ * @returns Default field values.
+ */
+export function getNoStreamDefaults(
+	logoIcons: ReadonlyArray<Pick<LogoIcon, 'logoIconId' | 'name'>> = []
+): NoStreamDefaults {
+	const title = entryTypeLabel('nostream');
+	const icon = logoIcons.find(
+		(candidate) => candidate.name.trim().toLowerCase() === title.toLowerCase()
+	);
+
+	return {
+		time: null,
+		title,
+		description: null,
+		logoUrl: null,
+		logoText: null,
+		logoIconId: icon?.logoIconId ?? null,
+		logoColor: null,
+		note: null,
+		cancelledText: null
+	};
 }
 
 /**

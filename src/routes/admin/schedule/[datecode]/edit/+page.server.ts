@@ -67,41 +67,42 @@ export const load: PageServerLoad = async ({ params }) => {
 			.groupBy(schema.scheduleEntry.scheduleEntryId)
 	);
 
-	const entries = await db
-		.with(entryAnime, entryPlatforms)
-		.select({
-			entry: schema.scheduleEntry,
-			animeSeasons: entryAnime.animeSeasons,
-			platforms: entryPlatforms.platforms
-		})
-		.from(schema.scheduleEntry)
-		.leftJoin(entryAnime, eq(schema.scheduleEntry.scheduleEntryId, entryAnime.scheduleEntryId))
-		.leftJoin(
-			entryPlatforms,
-			eq(schema.scheduleEntry.scheduleEntryId, entryPlatforms.scheduleEntryId)
-		)
-		.where(eq(schema.scheduleEntry.scheduleId, scheduleData.scheduleId));
-
-	const animeSeasons = await db.select().from(schema.animeSeason);
-
-	const platforms = await db.select().from(schema.platform).orderBy(asc(schema.platform.name));
-
-	const discordTargets = await db
-		.select()
-		.from(schema.discordTarget)
-		.where(eq(schema.discordTarget.enabled, true))
-		.orderBy(asc(schema.discordTarget.label));
-
-	const discordMessages = await db
-		.select()
-		.from(schema.discordScheduleMessage)
-		.where(eq(schema.discordScheduleMessage.scheduleId, scheduleData.scheduleId));
+	const [entries, animeSeasons, platforms, logoIcons, discordTargets, discordMessages] =
+		await Promise.all([
+			db
+				.with(entryAnime, entryPlatforms)
+				.select({
+					entry: schema.scheduleEntry,
+					animeSeasons: entryAnime.animeSeasons,
+					platforms: entryPlatforms.platforms
+				})
+				.from(schema.scheduleEntry)
+				.leftJoin(entryAnime, eq(schema.scheduleEntry.scheduleEntryId, entryAnime.scheduleEntryId))
+				.leftJoin(
+					entryPlatforms,
+					eq(schema.scheduleEntry.scheduleEntryId, entryPlatforms.scheduleEntryId)
+				)
+				.where(eq(schema.scheduleEntry.scheduleId, scheduleData.scheduleId)),
+			db.select().from(schema.animeSeason),
+			db.select().from(schema.platform).orderBy(asc(schema.platform.name)),
+			db.select().from(schema.logoIcon).orderBy(asc(schema.logoIcon.name)),
+			db
+				.select()
+				.from(schema.discordTarget)
+				.where(eq(schema.discordTarget.enabled, true))
+				.orderBy(asc(schema.discordTarget.label)),
+			db
+				.select()
+				.from(schema.discordScheduleMessage)
+				.where(eq(schema.discordScheduleMessage.scheduleId, scheduleData.scheduleId))
+		]);
 
 	return {
 		schedule: scheduleData,
 		entries,
 		animeSeasons,
 		platforms,
+		logoIcons,
 		discordTargets,
 		discordMessages
 	};

@@ -10,11 +10,10 @@ function slot(overrides: Partial<PlanSlot> = {}): PlanSlot {
 		dayOfWeek: 0,
 		time: null,
 		type: 'anime',
-		animeId: 'anime-1',
+		anime: [{ animeId: 'anime-1', episodeCount: 1 }],
 		title: null,
 		description: null,
 		logoUrl: null,
-		episodeCount: 1,
 		cancelledText: null,
 		note: null,
 		platforms: [],
@@ -59,7 +58,7 @@ describe('planWeek', () => {
 
 	it('emits a range for multi-episode streams', () => {
 		const entries = planWeek(
-			[slot({ episodeCount: 3 })],
+			[slot({ anime: [{ animeId: 'anime-1', episodeCount: 3 }] })],
 			[season()],
 			progress({ 'anime-1': { sequence: 1, episode: 4 } }),
 			weekStart
@@ -70,7 +69,7 @@ describe('planWeek', () => {
 
 	it('rolls over into the next season mid-stream', () => {
 		const entries = planWeek(
-			[slot({ episodeCount: 3 })],
+			[slot({ anime: [{ animeId: 'anime-1', episodeCount: 3 }] })],
 			[
 				season({ animeSeasonId: 'season-1', sequence: 1, episodes: 2 }),
 				season({ animeSeasonId: 'season-2', sequence: 2, episodes: 5 })
@@ -87,7 +86,7 @@ describe('planWeek', () => {
 
 	it('advances to the next season when the previous week ended on the final episode', () => {
 		const entries = planWeek(
-			[slot({ episodeCount: 2 })],
+			[slot({ anime: [{ animeId: 'anime-1', episodeCount: 2 }] })],
 			[
 				season({ animeSeasonId: 'season-1', sequence: 1, episodes: 12 }),
 				season({ animeSeasonId: 'season-2', sequence: 2, episodes: 12 })
@@ -98,6 +97,34 @@ describe('planWeek', () => {
 
 		expect(entries).toHaveLength(1);
 		expect(entries[0].anime).toEqual([{ animeSeasonId: 'season-2', episodes: '1-2' }]);
+	});
+
+	it('plans multiple different anime in a single slot (e.g. 2ep/2ep split)', () => {
+		const entries = planWeek(
+			[
+				slot({
+					anime: [
+						{ animeId: 'anime-1', episodeCount: 2 },
+						{ animeId: 'anime-2', episodeCount: 2 }
+					]
+				})
+			],
+			[
+				season({ animeSeasonId: 'a1-s1', animeId: 'anime-1', sequence: 1, episodes: 12 }),
+				season({ animeSeasonId: 'a2-s1', animeId: 'anime-2', sequence: 1, episodes: 12 })
+			],
+			progress({
+				'anime-1': { sequence: 1, episode: 3 },
+				'anime-2': { sequence: 1, episode: 7 }
+			}),
+			weekStart
+		);
+
+		expect(entries).toHaveLength(1);
+		expect(entries[0].anime).toEqual([
+			{ animeSeasonId: 'a1-s1', episodes: '3-4' },
+			{ animeSeasonId: 'a2-s1', episodes: '7-8' }
+		]);
 	});
 
 	it('skips an anime whose next episode is past the season end', () => {
@@ -113,7 +140,7 @@ describe('planWeek', () => {
 
 	it('handles non-anime slots', () => {
 		const entries = planWeek(
-			[slot({ type: 'misc', animeId: null, title: 'Movie Night' })],
+			[slot({ type: 'misc', anime: [], title: 'Movie Night' })],
 			[],
 			progress({}),
 			weekStart
@@ -121,6 +148,18 @@ describe('planWeek', () => {
 
 		expect(entries).toHaveLength(1);
 		expect(entries[0]).toMatchObject({ type: 'misc', anime: null, title: 'Movie Night' });
+	});
+
+	it('passes through no-stream slots', () => {
+		const entries = planWeek(
+			[slot({ type: 'nostream', anime: [], title: 'No Stream' })],
+			[],
+			progress({}),
+			weekStart
+		);
+
+		expect(entries).toHaveLength(1);
+		expect(entries[0]).toMatchObject({ type: 'nostream', anime: null, title: 'No Stream' });
 	});
 
 	it('copies cancellation text but does not generate cancelled entries', () => {

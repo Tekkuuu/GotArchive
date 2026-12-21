@@ -7,13 +7,14 @@ export const load: PageServerLoad = async () => {
 	const targetYear = getISOWeekYear(nextWeek);
 	const targetWeek = getISOWeek(nextWeek);
 
-	const [animeSeasons, platforms] = await Promise.all([
+	const [animeSeasons, platforms, logoIcons] = await Promise.all([
 		db
 			.select()
 			.from(schema.animeSeason)
 			.orderBy(asc(schema.animeSeason.animeId), asc(schema.animeSeason.sequence)),
-		db.select().from(schema.platform).orderBy(asc(schema.platform.name))
+		db.select().from(schema.platform).orderBy(asc(schema.platform.name)),
+		db.select().from(schema.logoIcon).orderBy(asc(schema.logoIcon.name))
 	]);
 
-	return { animeSeasons, platforms, targetYear, targetWeek };
+	return { animeSeasons, platforms, logoIcons, targetYear, targetWeek };
 };

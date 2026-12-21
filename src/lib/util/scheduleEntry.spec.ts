@@ -6,6 +6,7 @@ import {
 	addSeasonSelection,
 	removeSeasonSelection,
 	getSeasonInfo,
+	getNoStreamDefaults,
 	formatTime
 } from './scheduleEntry';
 
@@ -95,6 +96,42 @@ describe('season selection helpers', () => {
 		const s = season({ animeSeasonId: 's1' });
 		expect(getSeasonInfo([s], 's1')).toBe(s);
 		expect(getSeasonInfo([s], 'nope')).toBeUndefined();
+	});
+});
+
+describe('getNoStreamDefaults', () => {
+	it('uses the matching database icon when present', () => {
+		expect(getNoStreamDefaults([{ logoIconId: 'icon-1', name: 'No Stream' }])).toEqual({
+			time: null,
+			title: 'No Stream',
+			description: null,
+			logoUrl: null,
+			logoText: null,
+			logoIconId: 'icon-1',
+			logoColor: null,
+			note: null,
+			cancelledText: null
+		});
+	});
+
+	it('matches the icon name case-insensitively and trims it', () => {
+		expect(getNoStreamDefaults([{ logoIconId: 'icon-1', name: '  no stream  ' }])).toMatchObject({
+			logoIconId: 'icon-1'
+		});
+	});
+
+	it('leaves the logo unset when the icon is missing', () => {
+		expect(getNoStreamDefaults([{ logoIconId: 'icon-2', name: 'Other' }])).toMatchObject({
+			time: null,
+			title: 'No Stream',
+			description: null,
+			logoUrl: null,
+			logoText: null,
+			logoIconId: null,
+			logoColor: null,
+			note: null,
+			cancelledText: null
+		});
 	});
 });
 

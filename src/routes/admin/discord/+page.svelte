@@ -10,13 +10,12 @@
 		updateDiscordTarget
 	} from '$lib/remote/discord.remote';
 	import { TIME_ZONE_OPTIONS } from '$lib/api/schedule/timezone';
+	import { MENTION_TYPES, type MentionType } from '$lib/enums';
 	import { Pencil, Plus, Server, Trash2 } from 'lucide-svelte';
 
 	let { data }: PageProps = $props();
 
 	const MODAL_ID = 'discord-target-modal';
-
-	type MentionType = 'none' | 'everyone' | 'role';
 
 	let editingId = $state<string | null>(null);
 	let label = $state('');
@@ -31,9 +30,8 @@
 	const isEditing = $derived(editingId !== null);
 
 	function mentionLabelFor(type: string, roleId: string | null): string {
-		if (type === 'everyone') return '@everyone';
 		if (type === 'role') return roleId ? `<@&${roleId}>` : 'role (no id)';
-		return 'no ping';
+		return MENTION_TYPES.find((option) => option.value === type)?.label ?? type;
 	}
 
 	function openCreate() {
@@ -54,7 +52,7 @@
 		guildId = target.guildId;
 		channelId = target.channelId;
 		timeZone = target.timeZone;
-		mentionType = target.mentionType as MentionType;
+		mentionType = target.mentionType;
 		mentionRoleId = target.mentionRoleId ?? '';
 		enabled = target.enabled;
 		modalUtils.openModal(MODAL_ID);
@@ -206,9 +204,9 @@
 			<label class="floating-label">
 				<span>Ping</span>
 				<select class="select w-full" bind:value={mentionType}>
-					<option value="none">No ping</option>
-					<option value="everyone">@everyone</option>
-					<option value="role">Role</option>
+					{#each MENTION_TYPES as option (option.value)}
+						<option value={option.value}>{option.label}</option>
+					{/each}
 				</select>
 			</label>
 

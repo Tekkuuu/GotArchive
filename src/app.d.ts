@@ -1,5 +1,7 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 
+import type { UserRole } from '$lib/enums';
+
 // for information about these interfaces
 declare global {
 	namespace App {
@@ -16,7 +18,7 @@ declare global {
 					image?: string | null;
 					createdAt: Date;
 					updatedAt: Date;
-					role: string;
+					role: UserRole;
 				};
 				session: {
 					id: string;
@@ -37,7 +39,7 @@ declare global {
 				image?: string | null;
 				createdAt: Date;
 				updatedAt: Date;
-				role: string;
+				role: UserRole;
 			} | null;
 		}
 		// interface PageData {}

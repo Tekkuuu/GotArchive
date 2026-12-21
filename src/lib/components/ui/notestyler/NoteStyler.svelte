@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ChevronRight, Copy, Palette, Plus, X } from 'lucide-svelte';
+	import { ArrowDown, ArrowUp, ChevronRight, Copy, Palette, Plus, X } from 'lucide-svelte';
 	import { tick, untrack } from 'svelte';
 	import NotePreview from '$lib/components/ui/notestyler/NotePreview.svelte';
 	import { bbcodeToHtml } from '$lib/util/bbcode';
@@ -66,6 +66,26 @@
 
 	function removeLine(index: number) {
 		lines = lines.filter((_, i) => i !== index);
+		if (activeIndex === index) {
+			activeIndex = null;
+			activeInput = null;
+		} else if (activeIndex !== null && activeIndex > index) {
+			activeIndex -= 1;
+		}
+		sync();
+	}
+
+	function moveLine(index: number, delta: -1 | 1) {
+		const target = index + delta;
+		if (target < 0 || target >= lines.length) return;
+		const next = [...lines];
+		[next[index], next[target]] = [next[target], next[index]];
+		lines = next;
+		if (activeIndex === index) {
+			activeIndex = target;
+		} else if (activeIndex === target) {
+			activeIndex = index;
+		}
 		sync();
 	}
 
@@ -171,14 +191,34 @@
 						onselect={(e) => rememberSelection(i, e)}
 						class="bg-base-100 w-full p-1.5 font-mono text-sm outline-0"
 					/>
-					<button
-						type="button"
-						class="bg-base-100 hover:bg-error/50 flex aspect-square h-full w-full items-center justify-center"
-						onclick={() => removeLine(i)}
-						aria-label={`Remove line ${i + 1}`}
-					>
-						<X class="size-4" />
-					</button>
+					<div class="bg-base-100 flex items-stretch">
+						<button
+							type="button"
+							class="btn btn-ghost btn-xs btn-square h-full rounded-none"
+							disabled={i === 0}
+							onclick={() => moveLine(i, -1)}
+							aria-label={`Move line ${i + 1} up`}
+						>
+							<ArrowUp class="size-3.5" />
+						</button>
+						<button
+							type="button"
+							class="btn btn-ghost btn-xs btn-square h-full rounded-none"
+							disabled={i === lines.length - 1}
+							onclick={() => moveLine(i, 1)}
+							aria-label={`Move line ${i + 1} down`}
+						>
+							<ArrowDown class="size-3.5" />
+						</button>
+						<button
+							type="button"
+							class="btn btn-ghost btn-xs btn-square hover:bg-error/50 h-full rounded-none"
+							onclick={() => removeLine(i)}
+							aria-label={`Remove line ${i + 1}`}
+						>
+							<X class="size-4" />
+						</button>
+					</div>
 				</div>
 			{/each}
 

@@ -1,10 +1,11 @@
 import { db, schema, eq, and } from '$lib/server/db';
+import type { UserRole } from '$lib/enums';
 
 /** Minimal linked account view. */
 export type LinkedUser = {
 	id: string;
 	name: string;
-	role: string;
+	role: UserRole;
 };
 
 /**

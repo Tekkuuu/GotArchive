@@ -5,9 +5,10 @@
 	import { addWeeks, subWeeks, getISOWeek, getISOWeekYear } from 'date-fns';
 	import { onMount } from 'svelte';
 	import { formatTime, getLogoUrl, formatAnimeSeasonDisplay } from './util';
-	import { WEEKDAYS } from '$lib/schemas';
+	import { WEEKDAYS, entryTypeLabel } from '$lib/schemas';
 	import { notification } from '$lib/components/ui/toaster';
 	import { PlatformBadge } from '$lib/components/anime';
+	import ScheduleLogo from '$lib/components/schedule/ScheduleLogo.svelte';
 	import {
 		tzAbbreviation,
 		groupEntriesByWeekday,
@@ -266,7 +267,14 @@
 
 										<!-- Logo -->
 										<div class="hidden h-12 w-60 shrink-0 items-center justify-center sm:flex">
-											{#if logoUrl}
+											{#if entry.logoText || entry.logoIconSvg}
+												<ScheduleLogo
+													logoText={entry.logoText}
+													logoIconSvg={entry.logoIconSvg}
+													logoColor={entry.logoColor}
+													class="h-12 w-32"
+												/>
+											{:else if logoUrl}
 												<img
 													src={logoUrl}
 													alt={`Logo for ${entry.title}`}
@@ -293,7 +301,7 @@
 												<Clock class="size-4" />
 												<span class="">{formatTime(entry.time)}</span>
 											</div>
-											<div class="text-primary font-bold capitalize">{entry.type}</div>
+											<div class="text-primary font-bold">{entryTypeLabel(entry.type)}</div>
 										</div>
 
 										<div
@@ -323,7 +331,7 @@
 											</div>
 										{:else}
 											<div class="flex flex-col gap-0">
-												<span>{entry.title || 'Untitled'}</span>
+												<span>{entry.title || entryTypeLabel(entry.type)}</span>
 											</div>
 										{/if}
 

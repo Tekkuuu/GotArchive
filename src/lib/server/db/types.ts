@@ -33,5 +33,11 @@ export type ScheduleEntryPlatformInsert = typeof schema.scheduleEntryPlatform.$i
 export type ScheduleSlot = typeof schema.scheduleSlot.$inferSelect;
 export type ScheduleSlotInsert = typeof schema.scheduleSlot.$inferInsert;
 
+export type LogoIcon = typeof schema.logoIcon.$inferSelect;
+export type LogoIconInsert = typeof schema.logoIcon.$inferInsert;
+
+export type ScheduleSlotAnime = typeof schema.scheduleSlotAnime.$inferSelect;
+export type ScheduleSlotAnimeInsert = typeof schema.scheduleSlotAnime.$inferInsert;
+
 export type ScheduleSlotPlatform = typeof schema.scheduleSlotPlatform.$inferSelect;
 export type ScheduleSlotPlatformInsert = typeof schema.scheduleSlotPlatform.$inferInsert;

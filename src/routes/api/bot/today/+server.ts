@@ -5,6 +5,7 @@ import { currentDatecode } from '$lib/server/discord/entries';
 import { getScheduleByWeek, parseDatecode } from '$lib/server/schedule/queries';
 import { applyTimezone, parseTzParam } from '$lib/api/schedule/timezone';
 import type { ScheduleEntryData } from '$lib/api/schedule/datecode';
+import { entryTypeLabel } from '$lib/schemas';
 import { logger } from '$lib/server/logger';
 
 function todayInZone(timeZone: string): string {
@@ -25,15 +26,15 @@ function entryEpoch(entry: ScheduleEntryData): number | null {
 }
 
 function displayTitle(entry: ScheduleEntryData): string {
-	const anime = entry.animeSeasons[0];
-	return (
-		entry.title ||
-		anime?.shortTitle ||
-		anime?.titleEnglish ||
-		anime?.titleRomaji ||
-		anime?.titleNative ||
-		'Untitled'
-	);
+	if (entry.title) return entry.title;
+	const titles = [
+		...new Set(
+			entry.animeSeasons
+				.map((a) => a.shortTitle || a.titleEnglish || a.titleRomaji || a.titleNative)
+				.filter(Boolean)
+		)
+	];
+	return titles.length > 0 ? titles.join(' / ') : entryTypeLabel(entry.type);
 }
 
 /** Bot-only. Returns today's entries for a timezone with UTC epoch times. */
@@ -60,6 +61,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		.filter(({ adjusted }) => adjusted.date === today)
 		.map(({ entry }) => ({
 			id: entry.scheduleEntryId,
+			type: entry.type,
 			title: displayTitle(entry),
 			epoch: entryEpoch(entry),
 			cancelled: entry.isCancelled,

@@ -1,4 +1,4 @@
-import { schema, db, eq, and, or, inArray, sql } from '$lib/server/db';
+import { schema, db, eq, and, or, inArray, asc } from '$lib/server/db';
 import { desc, lt } from 'drizzle-orm';
 import { startOfISOWeek, setISOWeek, setISOWeekYear } from 'date-fns';
 import { parseEpisodeList } from '$lib/util/schedule/episodeProgressParser';
@@ -26,31 +26,58 @@ export async function generateEntries(
 	targetYear: number,
 	targetWeek: number
 ): Promise<GenerateEntriesResult> {
-	const slots = await db
-		.select({
-			slot: schema.scheduleSlot,
-			anime: schema.anime,
-			platforms: sql<
-				Array<string>
-			>`array_agg(${schema.platform.platformId} ORDER BY ${schema.platform.name} ASC)`
-		})
-		.from(schema.scheduleSlot)
-		.leftJoin(schema.anime, eq(schema.scheduleSlot.animeId, schema.anime.animeId))
-		.leftJoin(
-			schema.scheduleSlotPlatform,
-			eq(schema.scheduleSlot.scheduleSlotId, schema.scheduleSlotPlatform.scheduleSlotId)
-		)
-		.leftJoin(
-			schema.platform,
-			eq(schema.scheduleSlotPlatform.platformId, schema.platform.platformId)
-		)
-		.where(eq(schema.scheduleSlot.isActive, true))
-		.groupBy(schema.scheduleSlot.scheduleSlotId, schema.anime.animeId)
-		.orderBy(schema.scheduleSlot.dayOfWeek, schema.scheduleSlot.time);
+	const [activeSlots, slotAnimeRows, slotPlatformRows] = await Promise.all([
+		db
+			.select()
+			.from(schema.scheduleSlot)
+			.where(eq(schema.scheduleSlot.isActive, true))
+			.orderBy(schema.scheduleSlot.dayOfWeek, schema.scheduleSlot.time),
+		db
+			.select({
+				scheduleSlotId: schema.scheduleSlotAnime.scheduleSlotId,
+				animeId: schema.scheduleSlotAnime.animeId,
+				episodeCount: schema.scheduleSlotAnime.episodeCount
+			})
+			.from(schema.scheduleSlotAnime)
+			.innerJoin(
+				schema.scheduleSlot,
+				eq(schema.scheduleSlotAnime.scheduleSlotId, schema.scheduleSlot.scheduleSlotId)
+			)
+			.where(eq(schema.scheduleSlot.isActive, true))
+			.orderBy(asc(schema.scheduleSlotAnime.position)),
+		db
+			.select({
+				scheduleSlotId: schema.scheduleSlotPlatform.scheduleSlotId,
+				platformId: schema.platform.platformId
+			})
+			.from(schema.scheduleSlotPlatform)
+			.innerJoin(
+				schema.scheduleSlot,
+				eq(schema.scheduleSlotPlatform.scheduleSlotId, schema.scheduleSlot.scheduleSlotId)
+			)
+			.innerJoin(
+				schema.platform,
+				eq(schema.scheduleSlotPlatform.platformId, schema.platform.platformId)
+			)
+			.where(eq(schema.scheduleSlot.isActive, true))
+			.orderBy(asc(schema.platform.name))
+	]);
 
-	const animeIdsInSlots = [
-		...new Set(slots.map((s) => s.slot.animeId).filter((id): id is string => id !== null))
-	];
+	const animeBySlot = new Map<string, Array<{ animeId: string; episodeCount: number }>>();
+	for (const row of slotAnimeRows) {
+		const list = animeBySlot.get(row.scheduleSlotId) ?? [];
+		list.push({ animeId: row.animeId, episodeCount: row.episodeCount });
+		animeBySlot.set(row.scheduleSlotId, list);
+	}
+
+	const platformsBySlot = new Map<string, string[]>();
+	for (const row of slotPlatformRows) {
+		const list = platformsBySlot.get(row.scheduleSlotId) ?? [];
+		list.push(row.platformId);
+		platformsBySlot.set(row.scheduleSlotId, list);
+	}
+
+	const animeIdsInSlots = [...new Set(slotAnimeRows.map((row) => row.animeId))];
 
 	const animeSeasons =
 		animeIdsInSlots.length > 0
@@ -144,19 +171,21 @@ export async function generateEntries(
 
 	const weekStart = startOfISOWeek(setISOWeek(setISOWeekYear(new Date(), targetYear), targetWeek));
 
-	const planSlots: PlanSlot[] = slots.map((slotData) => ({
-		slotId: slotData.slot.scheduleSlotId,
-		dayOfWeek: slotData.slot.dayOfWeek,
-		time: slotData.slot.time,
-		type: slotData.slot.type,
-		animeId: slotData.slot.animeId,
-		title: slotData.slot.title,
-		description: slotData.slot.description,
-		logoUrl: slotData.slot.logoUrl,
-		episodeCount: slotData.slot.episodeCount,
-		cancelledText: slotData.slot.cancelledText,
-		note: slotData.slot.note,
-		platforms: (slotData.platforms ?? []).filter((id): id is string => id !== null)
+	const planSlots: PlanSlot[] = activeSlots.map((slot) => ({
+		slotId: slot.scheduleSlotId,
+		dayOfWeek: slot.dayOfWeek,
+		time: slot.time,
+		type: slot.type,
+		anime: animeBySlot.get(slot.scheduleSlotId) ?? [],
+		title: slot.title,
+		description: slot.description,
+		logoUrl: slot.logoUrl,
+		logoText: slot.logoText,
+		logoIconId: slot.logoIconId,
+		logoColor: slot.logoColor,
+		cancelledText: slot.cancelledText,
+		note: slot.note,
+		platforms: platformsBySlot.get(slot.scheduleSlotId) ?? []
 	}));
 
 	const planSeasons: PlanSeason[] = animeSeasons.map((season) => ({

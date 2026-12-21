@@ -5,17 +5,17 @@ import { env } from '$env/dynamic/private';
 import { isBotRequest } from '$lib/server/botAuth';
 import { requireDiscordStaff } from '$lib/server/discord/permissions';
 import { db, schema } from '$lib/server/db';
+import { mentionTypeEnum } from '$lib/schemas';
 import { logger } from '$lib/server/logger';
 
 const snowflake = z.string().regex(/^\d{17,20}$/, 'Must be a Discord id');
-const MentionType = z.enum(['none', 'everyone', 'role']);
 
 const TargetFields = z.object({
 	guildId: snowflake,
 	channelId: snowflake,
 	label: z.string().trim().min(1).max(100),
 	timeZone: z.string().trim().min(1).max(100).default('Europe/London'),
-	mentionType: MentionType.default('none'),
+	mentionType: mentionTypeEnum.default('none'),
 	mentionRoleId: snowflake.nullable().default(null),
 	enabled: z.boolean().default(true)
 });
@@ -43,7 +43,7 @@ const TargetsBodySchema = z.discriminatedUnion('action', [
 		action: z.literal('setPing'),
 		discordId: snowflake,
 		targetId: z.uuid(),
-		mentionType: MentionType,
+		mentionType: mentionTypeEnum,
 		mentionRoleId: snowflake.nullable().default(null)
 	})
 ]);
@@ -158,8 +158,7 @@ export const POST: RequestHandler = async ({ request }) => {
 					.update(schema.discordTarget)
 					.set({
 						mentionType: parsed.data.mentionType,
-						mentionRoleId:
-							parsed.data.mentionType === 'role' ? parsed.data.mentionRoleId : null,
+						mentionRoleId: parsed.data.mentionType === 'role' ? parsed.data.mentionRoleId : null,
 						updatedAt: new Date()
 					})
 					.where(eq(schema.discordTarget.targetId, parsed.data.targetId));

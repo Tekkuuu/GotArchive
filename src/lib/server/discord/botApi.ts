@@ -1,4 +1,5 @@
 import { env } from '$env/dynamic/private';
+import type { MentionType } from '$lib/enums';
 
 /** A Discord channel to announce a schedule in. */
 export interface BotTarget {
@@ -6,7 +7,7 @@ export interface BotTarget {
 	guildId: string;
 	channelId: string;
 	timeZone: string;
-	mentionType: 'none' | 'everyone' | 'role';
+	mentionType: MentionType;
 	mentionRoleId: string | null;
 	messageId: string | null;
 	pingMessageId: string | null;

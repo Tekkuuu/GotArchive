@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { Info, Save, Lock, Trash2 } from 'lucide-svelte';
-	import { sineInOut } from 'svelte/easing';
-	import { slide } from 'svelte/transition';
 	import { format, getISOWeek, getISOWeekYear, parseISO } from 'date-fns';
 	import { getWeekdays } from '../util';
 	import { modalUtils } from '$lib/components/util';
-	import type { AnimeSeason, Platform } from '$lib/server/db';
+	import type { AnimeSeason, LogoIcon, Platform } from '$lib/server/db';
+	import LogoPicker from '../LogoPicker.svelte';
 	import {
 		uniqueAnime as buildUniqueAnime,
 		filteredSeasons as filterSeasons,
@@ -18,6 +17,7 @@
 		id: string;
 		availableSeasons?: AnimeSeason[];
 		availablePlatforms?: Platform[];
+		logoIcons?: LogoIcon[];
 		entryData: EntryData | null;
 		onSave: (data: EntryData) => void;
 	}
@@ -28,6 +28,9 @@
 		time: string | null;
 		note: string | null;
 		logoUrl: string | null;
+		logoText?: string | null;
+		logoIconId?: string | null;
+		logoColor?: string | null;
 		title: string | null;
 		description: string | null;
 		cancelledText: string | null;
@@ -36,7 +39,14 @@
 		platforms: string[] | null;
 	}
 
-	let { id, availableSeasons, availablePlatforms, entryData, onSave }: Props = $props();
+	let {
+		id,
+		availableSeasons,
+		availablePlatforms,
+		logoIcons = [],
+		entryData,
+		onSave
+	}: Props = $props();
 
 	// Remount-initialised state; no $effect sync.
 	// svelte-ignore state_referenced_locally
@@ -48,7 +58,13 @@
 	// svelte-ignore state_referenced_locally
 	let description = $state(entryData?.description ?? '');
 	// svelte-ignore state_referenced_locally
-	let logoUrl = $state(entryData?.logoUrl ?? '');
+	let logoUrl = $state<string | null>(entryData?.logoUrl ?? null);
+	// svelte-ignore state_referenced_locally
+	let logoText = $state<string | null>(entryData?.logoText ?? null);
+	// svelte-ignore state_referenced_locally
+	let logoIconId = $state<string | null>(entryData?.logoIconId ?? null);
+	// svelte-ignore state_referenced_locally
+	let logoColor = $state<string | null>(entryData?.logoColor ?? null);
 	// svelte-ignore state_referenced_locally
 	let note = $state(entryData?.note ?? '');
 	// svelte-ignore state_referenced_locally
@@ -83,6 +99,9 @@
 			title: title || null,
 			description: description || null,
 			logoUrl: logoUrl || null,
+			logoText: logoText || null,
+			logoIconId: logoIconId || null,
+			logoColor: logoColor || null,
 			note: note || null,
 			cancelledText: cancelledText || null,
 			isCancelled,
@@ -173,18 +192,13 @@
 								<span class="label">Description</span>
 								<input type="text" bind:value={description} class="w-full" />
 							</label>
-							<label class="input w-full">
-								<span class="label">Logo URL</span>
-								<input type="url" bind:value={logoUrl} class="w-full" />
-							</label>
-							{#if logoUrl}
-								<img
-									src={logoUrl}
-									alt="Content logo"
-									class="max-h-24 w-auto object-contain"
-									transition:slide={{ axis: 'y', duration: 150, easing: sineInOut }}
-								/>
-							{/if}
+							<LogoPicker
+								bind:logoUrl
+								bind:logoText
+								bind:logoIconId
+								bind:logoColor
+								icons={logoIcons}
+							/>
 						</div>
 					</div>
 				</div>

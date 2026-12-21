@@ -1,15 +1,14 @@
 <script lang="ts">
 	import type { z } from 'zod/v4';
 	import { errorMessage } from '$lib/errors';
-	import { EditScheduleSlotSchema } from './util';
-	import type { Platform } from '$lib/server/db';
-	import { Info, Save, X, Lock } from 'lucide-svelte';
-	import { sineInOut } from 'svelte/easing';
-	import { slide } from 'svelte/transition';
+	import { EditScheduleSlotSchema, WEEKDAYS } from './util';
+	import type { Anime, LogoIcon, Platform } from '$lib/server/db';
+	import { ArrowDown, ArrowUp, Info, Plus, Save, X, Lock } from 'lucide-svelte';
 	import { modalUtils } from '$lib/components/util';
 	import { notification } from '$lib/components/ui/toaster';
 	import { invalidateAll } from '$app/navigation';
 	import { updateScheduleSlot } from '$lib/remote/slot.remote';
+	import LogoPicker from '../LogoPicker.svelte';
 
 	type SlotForm = z.infer<typeof EditScheduleSlotSchema>;
 
@@ -18,29 +17,80 @@
 		data: SlotForm | null;
 		slotId: string | null;
 		slotType: string | null;
-		anime: { animeId: string; animeTitle: string | null };
+		availableAnime?: Anime[];
 		platforms?: Platform[];
+		logoIcons?: LogoIcon[];
 	}
 
-	let { id, data, slotId, slotType, anime, platforms }: Props = $props();
+	let { id, data, slotId, slotType, availableAnime, platforms, logoIcons = [] }: Props = $props();
 
 	function emptySlot(): SlotForm {
 		return {
 			dayOfWeek: 0,
 			time: null,
+			anime: [],
 			title: null,
 			description: null,
 			logoUrl: null,
-			episodeCount: null,
+			logoText: null,
+			logoIconId: null,
+			logoColor: null,
 			cancelledText: null,
 			note: null,
 			platforms: []
 		};
 	}
 
+	function animeLabel(anime: Anime): string {
+		return anime.titleEnglish || anime.titleRomaji || anime.titleNative;
+	}
+
 	// Remount-initialised form state; no $effect sync needed.
 	// svelte-ignore state_referenced_locally
-	let form = $state<SlotForm>(data ? { ...data } : emptySlot());
+	let form = $state<SlotForm>(
+		data ? { ...data, anime: data.anime.map((a) => ({ ...a })) } : emptySlot()
+	);
+	let animeInputValue = $state('');
+	let pendingEpisodeCount = $state(1);
+
+	function resolveAnimeInput(value: string): Anime | undefined {
+		const trimmed = value.trim();
+		if (!trimmed) return undefined;
+		return availableAnime?.find((a) => animeLabel(a) === trimmed);
+	}
+
+	function addAnimeToSlot() {
+		const matched = resolveAnimeInput(animeInputValue);
+		if (!matched) {
+			notification.error('Select a valid anime from the list');
+			return;
+		}
+		if (form.anime.some((a) => a.animeId === matched.animeId)) {
+			notification.error('This anime is already in the slot');
+			return;
+		}
+		const count = Math.max(1, Math.floor(pendingEpisodeCount || 1));
+		form.anime = [...form.anime, { animeId: matched.animeId, episodeCount: count }];
+		animeInputValue = '';
+		pendingEpisodeCount = 1;
+	}
+
+	function removeAnimeFromSlot(animeId: string) {
+		form.anime = form.anime.filter((a) => a.animeId !== animeId);
+	}
+
+	function moveAnime(index: number, delta: -1 | 1) {
+		const target = index + delta;
+		if (target < 0 || target >= form.anime.length) return;
+		const next = [...form.anime];
+		[next[index], next[target]] = [next[target], next[index]];
+		form.anime = next;
+	}
+
+	function getAnimeName(animeId: string): string {
+		const found = availableAnime?.find((a) => a.animeId === animeId);
+		return found ? animeLabel(found) : 'Unknown anime';
+	}
 
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
@@ -50,8 +100,26 @@
 			return;
 		}
 
+		let animeToSave = form.anime;
+		if (slotType === 'anime' && animeInputValue.trim()) {
+			const matched = resolveAnimeInput(animeInputValue);
+			if (matched && !animeToSave.some((a) => a.animeId === matched.animeId)) {
+				animeToSave = [
+					...animeToSave,
+					{
+						animeId: matched.animeId,
+						episodeCount: Math.max(1, Math.floor(pendingEpisodeCount || 1))
+					}
+				];
+			}
+		}
+
 		try {
-			await updateScheduleSlot({ slotId, ...form });
+			await updateScheduleSlot({
+				slotId,
+				...form,
+				anime: slotType === 'anime' ? animeToSave : []
+			});
 			notification.success('Schedule slot updated successfully');
 			modalUtils.closeModal(id);
 			await invalidateAll();
@@ -83,21 +151,15 @@
 						<Lock class="text-base-content/50 size-4" />
 						<h3 class="text-base-content/70 text-sm font-semibold">Locked Properties</h3>
 					</div>
-					<div class="grid grid-cols-1 gap-2 md:grid-cols-2">
+					<div class="grid grid-cols-1 gap-2">
 						<div class="bg-base-200/50 flex flex-col gap-1 rounded p-2">
 							<span class="text-base-content/60 text-xs">Type</span>
 							<span class="font-medium capitalize">{slotType || 'Not set'}</span>
 						</div>
-						{#if slotType === 'anime'}
-							<div class="bg-base-200/50 flex flex-col gap-1 rounded p-2">
-								<span class="text-base-content/60 text-xs">Anime</span>
-								<span class="font-medium">{anime.animeTitle || 'Not set'}</span>
-							</div>
-						{/if}
 					</div>
 					<div class="text-base-content/50 mt-1 flex items-center gap-1 text-xs">
 						<Info class="size-4" />
-						<span>These properties cannot be changed after creation</span>
+						<span>Slot type cannot be changed after creation</span>
 					</div>
 				</div>
 			</div>
@@ -110,13 +172,9 @@
 						<label class="select w-full">
 							<span class="label">Day of Week</span>
 							<select bind:value={form.dayOfWeek}>
-								<option value={0}>Monday</option>
-								<option value={1}>Tuesday</option>
-								<option value={2}>Wednesday</option>
-								<option value={3}>Thursday</option>
-								<option value={4}>Friday</option>
-								<option value={5}>Saturday</option>
-								<option value={6}>Sunday</option>
+								{#each WEEKDAYS as weekday (weekday.value)}
+									<option value={weekday.value}>{weekday.label}</option>
+								{/each}
 							</select>
 						</label>
 						<label class="input w-full">
@@ -130,13 +188,96 @@
 				</div>
 			</div>
 
+			{#if slotType === 'anime'}
+				<!-- Anime -->
+				<div class="card bg-base-300">
+					<div class="card-body p-4">
+						<h3 class="mb-2 font-bold">Anime</h3>
+						<div class="flex flex-col gap-2 sm:flex-row">
+							<label class="input flex-1">
+								<datalist id={`${id}-anime-list`}>
+									{#each availableAnime ?? [] as item (item.animeId)}
+										<option value={animeLabel(item)}></option>
+									{/each}
+								</datalist>
+								<span class="label">Anime</span>
+								<input type="text" list={`${id}-anime-list`} bind:value={animeInputValue} />
+							</label>
+							<label class="input sm:w-32">
+								<span class="label">Eps</span>
+								<input type="number" min="1" bind:value={pendingEpisodeCount} />
+							</label>
+							<button type="button" class="btn btn-primary" onclick={addAnimeToSlot}>
+								<Plus class="size-4" />
+								Add
+							</button>
+						</div>
+
+						{#if form.anime.length > 0}
+							<div class="mt-2 flex flex-col gap-2">
+								{#each form.anime as item, i (item.animeId)}
+									<div
+										class="bg-base-200 rounded-box flex flex-wrap items-center justify-between gap-2 p-2"
+									>
+										<span class="min-w-0 flex-1 truncate text-sm font-medium">
+											{getAnimeName(item.animeId)}
+										</span>
+										<div class="flex items-center gap-1">
+											<label class="input input-sm w-32">
+												<span class="label text-xs">Eps</span>
+												<input
+													type="number"
+													min="1"
+													class="w-full min-w-10"
+													value={item.episodeCount}
+													oninput={(e) => {
+														const val = Math.max(1, Math.floor(Number(e.currentTarget.value) || 1));
+														form.anime[i].episodeCount = val;
+													}}
+												/>
+											</label>
+											<button
+												type="button"
+												class="btn btn-ghost btn-xs btn-square"
+												disabled={i === 0}
+												onclick={() => moveAnime(i, -1)}
+												aria-label="Move anime up"
+											>
+												<ArrowUp class="size-3.5" />
+											</button>
+											<button
+												type="button"
+												class="btn btn-ghost btn-xs btn-square"
+												disabled={i === form.anime.length - 1}
+												onclick={() => moveAnime(i, 1)}
+												aria-label="Move anime down"
+											>
+												<ArrowDown class="size-3.5" />
+											</button>
+											<button
+												type="button"
+												class="btn btn-ghost btn-xs btn-square hover:bg-error/50"
+												onclick={() => removeAnimeFromSlot(item.animeId)}
+												aria-label="Remove anime"
+											>
+												<X class="size-3.5" />
+											</button>
+										</div>
+									</div>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				</div>
+			{/if}
+
 			<!-- Content -->
 			<div class="card bg-base-300">
 				<div class="card-body p-4">
 					<h3 class="mb-2 font-bold">Content Details</h3>
 					<div class="grid grid-cols-1 gap-2">
 						<label class="input w-full">
-							<span class="label">Title {slotType === 'misc' ? '' : '(Override)'}</span>
+							<span class="label">Title {slotType === 'anime' ? '(Override)' : ''}</span>
 							<input
 								type="text"
 								bind:value={() => form.title ?? '', (v) => (form.title = v === '' ? null : v)}
@@ -153,22 +294,13 @@
 								placeholder="Brief description"
 							/>
 						</label>
-						<label class="input w-full">
-							<span class="label">Logo URL</span>
-							<input
-								type="url"
-								bind:value={() => form.logoUrl ?? '', (v) => (form.logoUrl = v === '' ? null : v)}
-								placeholder="https://example.com/logo.png"
-							/>
-						</label>
-						{#if form.logoUrl}
-							<img
-								src={form.logoUrl}
-								alt="Content logo"
-								class="max-h-24 w-auto object-contain"
-								transition:slide={{ axis: 'y', duration: 150, easing: sineInOut }}
-							/>
-						{/if}
+						<LogoPicker
+							bind:logoUrl={form.logoUrl}
+							bind:logoText={form.logoText}
+							bind:logoIconId={form.logoIconId}
+							bind:logoColor={form.logoColor}
+							icons={logoIcons}
+						/>
 					</div>
 				</div>
 			</div>
@@ -177,19 +309,7 @@
 			<div class="card bg-base-300">
 				<div class="card-body p-4">
 					<h3 class="mb-2 font-bold">Additional Options</h3>
-					<div class="grid grid-cols-1 gap-2 md:grid-cols-2">
-						<label class="input w-full">
-							<span class="label">Episode Count</span>
-							<input
-								type="number"
-								min="1"
-								bind:value={
-									() => form.episodeCount ?? '',
-									(v) => (form.episodeCount = v === '' ? null : Number(v))
-								}
-								placeholder="Episodes per slot"
-							/>
-						</label>
+					<div class="grid grid-cols-1 gap-2">
 						<label class="input w-full">
 							<span class="label">Cancelled Text</span>
 							<input

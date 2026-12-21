@@ -70,6 +70,73 @@ export function sanitizeIconSvg(svg: string | null | undefined): string | null {
 	);
 }
 
+const SANITIZE_LOGO_SVG_OPTIONS: sanitizeHtml.IOptions = {
+	allowedTags: [
+		'svg',
+		'title',
+		'path',
+		'circle',
+		'ellipse',
+		'rect',
+		'polygon',
+		'polyline',
+		'line',
+		'g'
+	],
+	allowedAttributes: {
+		svg: [
+			'viewbox',
+			'xmlns',
+			'role',
+			'aria-hidden',
+			'width',
+			'height',
+			'fill',
+			'stroke',
+			'stroke-width',
+			'stroke-linecap',
+			'stroke-linejoin'
+		],
+		path: ['d', 'fill', 'fill-rule', 'clip-rule', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'],
+		circle: ['cx', 'cy', 'r', 'fill', 'stroke', 'stroke-width'],
+		ellipse: ['cx', 'cy', 'rx', 'ry', 'fill', 'stroke', 'stroke-width'],
+		rect: ['x', 'y', 'width', 'height', 'rx', 'ry', 'fill', 'stroke', 'stroke-width'],
+		polygon: ['points', 'fill', 'stroke', 'stroke-width'],
+		polyline: ['points', 'fill', 'stroke', 'stroke-width'],
+		line: ['x1', 'y1', 'x2', 'y2', 'stroke', 'stroke-width', 'stroke-linecap'],
+		g: ['fill', 'fill-rule', 'clip-rule', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin']
+	},
+	disallowedTagsMode: 'discard',
+	allowedSchemes: ['http', 'https', 'mailto']
+};
+
+/**
+ * Sanitizes an admin-provided logo SVG (supports both Lucide stroke icons and filled SVGs).
+ * Replaces explicit stroke/fill colors (other than `none`) with `currentColor` so CSS `color` recolors cleanly.
+ * @param svg - Raw SVG markup.
+ * @returns Sanitized SVG or null.
+ */
+export function sanitizeLogoSvg(svg: string | null | undefined): string | null {
+	if (!svg) return null;
+
+	const sanitized = sanitizeHtml(svg, SANITIZE_LOGO_SVG_OPTIONS).trim();
+	if (!sanitized || !sanitized.toLowerCase().includes('<svg')) return null;
+
+	const normalized = sanitized
+		.replace(/\b(fill|stroke)="(?!none"|currentColor")[^"]*"/gi, '$1="currentColor"')
+		.replace(/\s(width|height)="[^"]*"/gi, '');
+
+	// If neither fill nor stroke is specified on <svg> or shapes, default shapes to fill="currentColor".
+	if (!/\b(fill|stroke)=/i.test(normalized)) {
+		return normalized.replace(
+			/<(path|circle|ellipse|rect|polygon|polyline|line|g)(?![^>]*\b(fill|stroke)=)/gi,
+			'<$1 fill="currentColor"'
+		);
+	}
+
+	return normalized;
+}
+
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 /**

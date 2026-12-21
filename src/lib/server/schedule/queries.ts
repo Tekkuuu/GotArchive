@@ -1,6 +1,11 @@
 import { schema, db, eq, and, sql, asc } from '$lib/server/db';
 import { formatWeekRange } from '$lib/util/dateUtils';
-import { sanitizeHexColor, sanitizeIconSvg, sanitizeNote } from '$lib/server/util/sanitizeHtml';
+import {
+	sanitizeHexColor,
+	sanitizeIconSvg,
+	sanitizeLogoSvg,
+	sanitizeNote
+} from '$lib/server/util/sanitizeHtml';
 import { bbcodeToHtml } from '$lib/util/bbcode';
 import { AppError, ERROR_CODES } from '$lib/errors';
 import { parseISO, isValid, addWeeks, subWeeks, getISOWeek, getISOWeekYear } from 'date-fns';
@@ -115,10 +120,12 @@ export async function fetchEntriesForSchedule(scheduleId: string): Promise<Sched
 		.with(entryAnime, entryPlatforms)
 		.select({
 			entry: schema.scheduleEntry,
+			logoIcon: schema.logoIcon,
 			animeSeasons: entryAnime.animeSeasons,
 			platforms: entryPlatforms.platforms
 		})
 		.from(schema.scheduleEntry)
+		.leftJoin(schema.logoIcon, eq(schema.scheduleEntry.logoIconId, schema.logoIcon.logoIconId))
 		.leftJoin(entryAnime, eq(schema.scheduleEntry.scheduleEntryId, entryAnime.scheduleEntryId))
 		.leftJoin(
 			entryPlatforms,
@@ -178,6 +185,10 @@ export async function fetchEntriesForSchedule(scheduleId: string): Promise<Sched
 			title: entry.title,
 			description: entry.description,
 			logoUrl: entry.logoUrl,
+			logoText: entry.logoText,
+			logoIconId: entry.logoIconId,
+			logoIconSvg: sanitizeLogoSvg(entryData.logoIcon?.svg),
+			logoColor: sanitizeHexColor(entry.logoColor ?? entryData.logoIcon?.defaultColor),
 			note: entry.note,
 			isCancelled: entry.isCancelled,
 			cancelledText: entry.cancelledText,

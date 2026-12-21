@@ -98,6 +98,9 @@
 			time: entry.time,
 			note: entry.note,
 			logoUrl: entry.logoUrl,
+			logoText: entry.logoText,
+			logoIconId: entry.logoIconId,
+			logoColor: entry.logoColor,
 			title: entry.title,
 			description: entry.description,
 			cancelledText: entry.cancelledText,
@@ -172,6 +175,9 @@
 				time: updatedData.time,
 				note: updatedData.note,
 				logoUrl: updatedData.logoUrl,
+				logoText: updatedData.logoText ?? null,
+				logoIconId: updatedData.logoIconId ?? null,
+				logoColor: updatedData.logoColor ?? null,
 				title: updatedData.title,
 				description: updatedData.description,
 				cancelledText: updatedData.cancelledText,
@@ -474,6 +480,7 @@
 	id="add-schedule-entry-modal"
 	availableSeasons={data.animeSeasons}
 	availablePlatforms={data.platforms}
+	logoIcons={data.logoIcons}
 	onAdd={handleAddEntry}
 	year={data.schedule.year}
 	week={data.schedule.week}
@@ -485,6 +492,7 @@
 		id="edit-schedule-entry-modal"
 		availableSeasons={data.animeSeasons}
 		availablePlatforms={data.platforms}
+		logoIcons={data.logoIcons}
 		entryData={editingEntry}
 		onSave={handleEditSave}
 	/>

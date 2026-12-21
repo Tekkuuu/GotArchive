@@ -1,0 +1,1 @@
+ALTER TYPE "public"."typeScheduleEntry" ADD VALUE 'nostream';

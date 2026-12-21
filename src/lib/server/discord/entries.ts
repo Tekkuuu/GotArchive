@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
 import { fetchEntriesForSchedule, parseDatecode } from '$lib/server/schedule/queries';
 import type { ScheduleEntryData } from '$lib/api/schedule/datecode';
-import { DAY_NAMES } from '$lib/schemas';
+import { DAY_NAMES, entryTypeLabel } from '$lib/schemas';
 
 export interface EntryChoice {
 	id: string;
@@ -17,14 +17,15 @@ export function currentDatecode(): string {
 }
 
 function buildLabel(entry: ScheduleEntryData): string {
-	const anime = entry.animeSeasons[0];
+	const titles = [
+		...new Set(
+			entry.animeSeasons
+				.map((a) => a.shortTitle || a.titleEnglish || a.titleRomaji || a.titleNative)
+				.filter(Boolean)
+		)
+	];
 	const title =
-		entry.title ||
-		anime?.shortTitle ||
-		anime?.titleEnglish ||
-		anime?.titleRomaji ||
-		anime?.titleNative ||
-		'Untitled';
+		entry.title || (titles.length > 0 ? titles.join(' / ') : entryTypeLabel(entry.type));
 	const day = DAY_NAMES[entry.dayOfWeek] ?? '';
 	const suffix = entry.isCancelled ? ' (cancelled)' : '';
 

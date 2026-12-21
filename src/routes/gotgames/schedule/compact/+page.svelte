@@ -2,7 +2,7 @@
 	import banner from '$lib/assets/banner.jpg';
 	import type { PageProps } from './$types';
 	import { formatTime, getLogoUrl, formatAnimeSeasonDisplay } from '../util';
-	import { ALL_WEEKDAYS } from '$lib/schemas';
+	import { ALL_WEEKDAYS, entryTypeLabel } from '$lib/schemas';
 	import { tzAbbreviation, groupEntriesByWeekday } from '$lib/api/schedule/datecode';
 	import type { TimezoneAdjustedEntry } from '$lib/api/schedule/datecode';
 	import { format, startOfISOWeek, endOfISOWeek, addDays } from 'date-fns';
@@ -10,6 +10,7 @@
 	import GotExtraLogo from '$lib/assets/gotextra.png';
 	import GotGamesLogo from '$lib/assets/gotgames.png';
 	import PlatformIcon from '$lib/components/anime/PlatformIcon.svelte';
+	import ScheduleLogo from '$lib/components/schedule/ScheduleLogo.svelte';
 	import { page } from '$app/state';
 	import { resolveTimeZone } from '$lib/stores';
 
@@ -98,20 +99,17 @@
 									? entry.title
 									: entry.animeSeasons?.[0]
 										? formatAnimeSeasonDisplay(entry.animeSeasons[0])
-										: ''}
+										: entryTypeLabel(entry.type)}
 								<div class="flex items-center gap-3 px-3 py-2">
 									<!-- Logo -->
-									{#if logoUrl}
-										<div
-											class="flex h-10 w-20 shrink-0 items-center justify-center rounded-sm bg-zinc-50 p-1"
-										>
-											<img
-												src={logoUrl}
-												alt={entryTitle ? `${entryTitle} logo` : ''}
-												class="max-h-full max-w-full object-contain"
-												style="filter: drop-shadow(0px 0px 1px rgba(0,0,0,1))"
-											/>
-										</div>
+									{#if entry.logoText || entry.logoIconSvg || logoUrl}
+										<ScheduleLogo
+											{logoUrl}
+											logoText={entry.logoText}
+											logoIconSvg={entry.logoIconSvg}
+											logoColor={entry.logoColor}
+											alt={entryTitle ? `${entryTitle} logo` : ''}
+										/>
 									{:else}
 										<div class="h-10 w-20 shrink-0"></div>
 									{/if}
@@ -144,21 +142,22 @@
 																{/if}
 															</span>
 														{:else if entry.description}
-															<span class="font-normal text-amber-300">({entry.description})</span>
+															<span class="font-normal text-amber-300">{entry.description}</span>
 														{:else}
-															<span class="font-normal text-amber-300">E{animeSeason.episodes}</span
-															>
+															<span class="font-normal text-amber-300">
+																E{animeSeason.episodes}
+															</span>
 														{/if}
 													</div>
 												{/each}
 											</div>
-										{:else if entry.title}
+										{:else}
 											<div class="flex gap-2">
 												<span
 													class={[entry.isCancelled && 'line-through decoration-red-500']}
 													style="text-decoration-thickness: 3px"
 												>
-													{entry.title}
+													{entry.title || entryTypeLabel(entry.type)}
 												</span>
 												{#if entry.isCancelled}
 													<span class="font-semibold text-red-500">
@@ -169,7 +168,7 @@
 														{/if}
 													</span>
 												{:else if entry.description}
-													<span class="font-normal text-amber-300">({entry.description})</span>
+													<span class="font-normal text-amber-300">{entry.description}</span>
 												{/if}
 											</div>
 										{/if}

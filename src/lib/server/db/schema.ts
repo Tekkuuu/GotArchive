@@ -18,28 +18,20 @@ import {
 	pgSchema
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import {
+	ENTRY_TYPE_VALUES,
+	FORMAT_VALUES,
+	MENTION_TYPE_VALUES,
+	SEASON_VALUES,
+	USER_ROLE_VALUES
+} from '../../enums';
 
-export const typeSeason = pgEnum('typeSeason', ['WINTER', 'SPRING', 'SUMMER', 'FALL']);
-export const typeFormat = pgEnum('typeFormat', [
-	'TV',
-	'TV_SHORT',
-	'MOVIE',
-	'SPECIAL',
-	'OVA',
-	'ONA',
-	'MUSIC'
-]);
-export const typeScheduleEntry = pgEnum('typeScheduleEntry', [
-	'anime',
-	'hololive',
-	'game',
-	'event',
-	'sponsored',
-	'misc'
-]);
+export const typeSeason = pgEnum('typeSeason', SEASON_VALUES);
+export const typeFormat = pgEnum('typeFormat', FORMAT_VALUES);
+export const typeScheduleEntry = pgEnum('typeScheduleEntry', ENTRY_TYPE_VALUES);
 
 export const bauthSchema = pgSchema('bauth');
-export const typeUserRole = pgEnum('typeUserRole', ['user', 'moderator', 'admin']);
+export const typeUserRole = pgEnum('typeUserRole', USER_ROLE_VALUES);
 
 export const genre = pgTable('genre', {
 	genreId: uuid('genre_id').primaryKey().defaultRandom(),
@@ -193,6 +185,23 @@ export const schedule = pgTable(
 	]
 );
 
+export const logoIcon = pgTable(
+	'logo_icon',
+	{
+		logoIconId: uuid('logo_icon_id').primaryKey().defaultRandom(),
+		name: varchar('name').notNull().unique(),
+		svg: text('svg').notNull(),
+		defaultColor: varchar('default_color', { length: 7 }),
+		createdAt: timestamp('created_at').notNull().defaultNow()
+	},
+	(table) => [
+		check(
+			'check_logo_icon_color_format',
+			sql`${table.defaultColor} IS NULL OR ${table.defaultColor} ~ '^#[0-9a-fA-F]{6}$'`
+		)
+	]
+);
+
 export const scheduleSlot = pgTable(
 	'schedule_slot',
 	{
@@ -200,11 +209,12 @@ export const scheduleSlot = pgTable(
 		dayOfWeek: smallint('day_of_week').notNull(), // 0 = Sunday, 6 = Saturday
 		time: time('time'), // Optional - can be null for partial slot definitions
 		type: typeScheduleEntry('type'), // Optional - can be null for partial slot definitions
-		animeId: uuid('anime_id'), // Optional - starting anime for anime-type slots
 		title: varchar('title'), // Optional - for non-anime slots or title override
 		description: text('description'), // Optional - for non-anime slots
 		logoUrl: varchar('logo_url'), // Optional - can be null
-		episodeCount: smallint('episode_count'), // Optional - for anime, number of episodes per stream
+		logoText: varchar('logo_text', { length: 32 }), // Optional short text badge rendered as logo
+		logoIconId: uuid('logo_icon_id'), // Optional icon from logo_icon library
+		logoColor: varchar('logo_color', { length: 7 }), // Optional #rrggbb color for text/icon logo
 		cancelledText: text('cancelled_text'), // Optional - default text if slot is cancelled
 		note: text('note'), // Optional - internal notes about this slot
 		isActive: boolean('is_active').notNull().default(true), // To disable/enable slots
@@ -216,12 +226,40 @@ export const scheduleSlot = pgTable(
 			.default(sql`CURRENT_DATE`)
 	},
 	(table) => [
+		check('check_day_of_week_range', sql`${table.dayOfWeek} BETWEEN 0 AND 6`),
+		foreignKey({
+			name: 'schedule_slot_logo_icon_fk',
+			columns: [table.logoIconId],
+			foreignColumns: [logoIcon.logoIconId]
+		}).onDelete('set null'),
+		check(
+			'check_slot_logo_color_format',
+			sql`${table.logoColor} IS NULL OR ${table.logoColor} ~ '^#[0-9a-fA-F]{6}$'`
+		)
+	]
+);
+
+export const scheduleSlotAnime = pgTable(
+	'schedule_slot_anime',
+	{
+		scheduleSlotId: uuid('schedule_slot_id').notNull(),
+		animeId: uuid('anime_id').notNull(),
+		episodeCount: smallint('episode_count').notNull().default(1),
+		position: smallint('position').notNull().default(0)
+	},
+	(table) => [
+		primaryKey({ columns: [table.scheduleSlotId, table.animeId] }),
+		foreignKey({
+			name: 'schedule_slot_fk',
+			columns: [table.scheduleSlotId],
+			foreignColumns: [scheduleSlot.scheduleSlotId]
+		}).onDelete('cascade'),
 		foreignKey({
 			name: 'anime_fk',
 			columns: [table.animeId],
 			foreignColumns: [anime.animeId]
-		}).onDelete('set null'),
-		check('check_day_of_week_range', sql`${table.dayOfWeek} BETWEEN 0 AND 6`)
+		}).onDelete('cascade'),
+		index('schedule_slot_anime_anime_id_idx').on(table.animeId)
 	]
 );
 
@@ -235,6 +273,9 @@ export const scheduleEntry = pgTable(
 		time: time('time'),
 		note: text('note'),
 		logoUrl: varchar('logo_url'),
+		logoText: varchar('logo_text', { length: 32 }),
+		logoIconId: uuid('logo_icon_id'),
+		logoColor: varchar('logo_color', { length: 7 }),
 		title: varchar('title'), // For non-anime entries or title override
 		description: text('description'), // For non-anime entries
 		cancelledText: text('cancelled_text'), // Text to display if this entry is cancelled
@@ -246,6 +287,15 @@ export const scheduleEntry = pgTable(
 			columns: [table.scheduleId],
 			foreignColumns: [schedule.scheduleId]
 		}).onDelete('cascade'),
+		foreignKey({
+			name: 'schedule_entry_logo_icon_fk',
+			columns: [table.logoIconId],
+			foreignColumns: [logoIcon.logoIconId]
+		}).onDelete('set null'),
+		check(
+			'check_entry_logo_color_format',
+			sql`${table.logoColor} IS NULL OR ${table.logoColor} ~ '^#[0-9a-fA-F]{6}$'`
+		),
 		index('schedule_entry_schedule_id_idx').on(table.scheduleId),
 		index('schedule_entry_date_idx').on(table.date)
 	]
@@ -386,7 +436,7 @@ export const bauthVerification = bauthSchema.table(
 // Discord announcement integration
 // ---------------------------------------------------------------------------
 
-export const typeDiscordMention = pgEnum('typeDiscordMention', ['none', 'everyone', 'role']);
+export const typeDiscordMention = pgEnum('typeDiscordMention', MENTION_TYPE_VALUES);
 
 /** Discord-specific tables, kept out of the public schedule schema. */
 export const discordSchema = pgSchema('discord');
@@ -428,4 +478,3 @@ export const discordScheduleMessage = discordSchema.table(
 	},
 	(table) => [unique('unique_schedule_target').on(table.scheduleId, table.targetId)]
 );
-

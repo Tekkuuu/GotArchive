@@ -3,23 +3,26 @@
 	import { sineInOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
 	import { modalUtils } from '$lib/components/util';
-	import type { AnimeSeason, Platform } from '$lib/server/db';
+	import type { AnimeSeason, LogoIcon, Platform } from '$lib/server/db';
 	import { format } from 'date-fns';
 	import { getWeekdays } from '../util';
-	import { entryTypeEnum } from '$lib/schemas';
+	import LogoPicker from '../LogoPicker.svelte';
+	import { entryTypeEnum, SCHEDULE_ENTRY_TYPES } from '$lib/schemas';
 	import { z } from 'zod';
 	import {
 		uniqueAnime as buildUniqueAnime,
 		filteredSeasons as filterSeasons,
 		addSeasonSelection,
 		removeSeasonSelection,
-		getSeasonInfo as findSeasonInfo
+		getSeasonInfo as findSeasonInfo,
+		getNoStreamDefaults
 	} from '$lib/util/scheduleEntry';
 
 	interface Props {
 		id: string;
 		availableSeasons?: AnimeSeason[];
 		availablePlatforms?: Platform[];
+		logoIcons?: LogoIcon[];
 		onAdd: (entry: NewScheduleEntry) => void;
 		year: number;
 		week: number;
@@ -33,6 +36,9 @@
 		time: string | null;
 		note: string | null;
 		logoUrl: string | null;
+		logoText: string | null;
+		logoIconId: string | null;
+		logoColor: string | null;
 		title: string | null;
 		description: string | null;
 		cancelledText: string | null;
@@ -42,23 +48,25 @@
 		slotId: null;
 	}
 
-	let { id, availableSeasons, availablePlatforms, onAdd, year, week }: Props = $props();
-
-	const ENTRY_TYPES: Array<{ value: EntryType; label: string }> = [
-		{ value: 'anime', label: 'Anime' },
-		{ value: 'hololive', label: 'Hololive' },
-		{ value: 'game', label: 'Game' },
-		{ value: 'event', label: 'Event' },
-		{ value: 'sponsored', label: 'Sponsored' },
-		{ value: 'misc', label: 'Misc' }
-	];
+	let {
+		id,
+		availableSeasons,
+		availablePlatforms,
+		logoIcons = [],
+		onAdd,
+		year,
+		week
+	}: Props = $props();
 
 	let entryType = $state<EntryType>('anime');
 	let date = $state(format(new Date(), 'yyyy-MM-dd'));
 	let time = $state('12:00');
 	let title = $state('');
 	let description = $state('');
-	let logoUrl = $state('');
+	let logoUrl = $state<string | null>(null);
+	let logoText = $state<string | null>(null);
+	let logoIconId = $state<string | null>(null);
+	let logoColor = $state<string | null>(null);
 	let note = $state('');
 	let cancelledText = $state('');
 
@@ -68,6 +76,7 @@
 	let animeSeasons = $state<Array<{ animeSeasonId: string; episodes: string }>>([]);
 
 	let selectedPlatforms = $state<string[]>([]);
+	let logoPickerKey = $state(0);
 
 	function resetForm() {
 		entryType = 'misc';
@@ -75,13 +84,40 @@
 		time = '12:00';
 		title = '';
 		description = '';
-		logoUrl = '';
+		logoUrl = null;
+		logoText = null;
+		logoIconId = null;
+		logoColor = null;
 		note = '';
 		cancelledText = '';
 		animeInputValue = '';
 		selectedAnimeId = null;
 		animeSeasons = [];
 		selectedPlatforms = [];
+		logoPickerKey++;
+	}
+
+	function applyNoStreamDefaults() {
+		const defaults = getNoStreamDefaults(logoIcons);
+		time = defaults.time ?? '';
+		title = defaults.title;
+		description = defaults.description ?? '';
+		logoUrl = defaults.logoUrl;
+		logoText = defaults.logoText;
+		logoIconId = defaults.logoIconId;
+		logoColor = defaults.logoColor;
+		note = defaults.note ?? '';
+		cancelledText = defaults.cancelledText ?? '';
+		animeInputValue = '';
+		selectedAnimeId = null;
+		animeSeasons = [];
+		selectedPlatforms = [];
+		logoPickerKey++;
+	}
+
+	function handleTypeChange(nextType: EntryType) {
+		entryType = nextType;
+		if (nextType === 'nostream') applyNoStreamDefaults();
 	}
 
 	function handleAdd() {
@@ -91,6 +127,9 @@
 			time: time || null,
 			note: note || null,
 			logoUrl: logoUrl || null,
+			logoText: logoText || null,
+			logoIconId: logoIconId || null,
+			logoColor: logoColor || null,
 			title: title || null,
 			description: description || null,
 			cancelledText: cancelledText || null,
@@ -132,8 +171,12 @@
 					<div class="grid grid-cols-1 gap-2 md:grid-cols-2">
 						<label class="select w-full">
 							<span class="label">Type</span>
-							<select bind:value={entryType} class="w-full">
-								{#each ENTRY_TYPES as type}
+							<select
+								value={entryType}
+								class="w-full"
+								onchange={(e) => handleTypeChange(e.currentTarget.value as EntryType)}
+							>
+								{#each SCHEDULE_ENTRY_TYPES as type}
 									<option value={type.value}>{type.label}</option>
 								{/each}
 							</select>
@@ -184,7 +227,6 @@
 											(anime) => anime.title === e.currentTarget.value
 										);
 										selectedAnimeId = selectedAnime?.animeId || null;
-										animeSeasons = [];
 									}}
 									placeholder="Select or type anime title..."
 									class="w-full"
@@ -213,7 +255,7 @@
 							</label>
 						</div>
 
-						{#if selectedAnimeId && animeSeasons.length > 0}
+						{#if animeSeasons.length > 0}
 							<div class="divider text-xs">Added Seasons</div>
 							<div class="space-y-2">
 								{#each animeSeasons as animeSeason}
@@ -260,18 +302,15 @@
 							<span class="label">Description</span>
 							<input type="text" bind:value={description} class="w-full" />
 						</label>
-						<label class="input w-full">
-							<span class="label">Logo URL</span>
-							<input type="url" bind:value={logoUrl} class="w-full" />
-						</label>
-						{#if logoUrl}
-							<img
-								src={logoUrl}
-								alt="Content logo"
-								class="max-h-24 w-auto object-contain"
-								transition:slide={{ axis: 'y', duration: 150, easing: sineInOut }}
+						{#key logoPickerKey}
+							<LogoPicker
+								bind:logoUrl
+								bind:logoText
+								bind:logoIconId
+								bind:logoColor
+								icons={logoIcons}
 							/>
-						{/if}
+						{/key}
 					</div>
 				</div>
 			</div>

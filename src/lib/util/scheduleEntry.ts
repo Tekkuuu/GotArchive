@@ -48,6 +48,26 @@ export function getNoStreamDefaults(
 }
 
 /**
+ * Orders entries within a day: timed entries first by time, with `nostream`
+ * entries always last.
+ * @param a - First entry.
+ * @param b - Second entry.
+ * @returns Sort order.
+ */
+export function compareScheduleEntriesForDay(
+	a: { type: string; time: string | null },
+	b: { type: string; time: string | null }
+): number {
+	const aNoStream = a.type === 'nostream';
+	const bNoStream = b.type === 'nostream';
+	if (aNoStream !== bNoStream) return aNoStream ? 1 : -1;
+
+	const timeA = a.time ?? '';
+	const timeB = b.time ?? '';
+	return timeA.localeCompare(timeB);
+}
+
+/**
  * Formats a `HH:mm:ss` time string to `HH:mm`.
  *
  * @param timeStr - Raw time from the database, or `null`.

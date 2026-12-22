@@ -2,7 +2,7 @@
 	import type { PageProps } from './$types';
 	import { errorMessage } from '$lib/errors';
 	import { DAY_NAMES, entryTypeBadge } from '$lib/schemas';
-	import { formatTime } from '$lib/util/scheduleEntry';
+	import { compareScheduleEntriesForDay, formatTime } from '$lib/util/scheduleEntry';
 	import { formatIsoWeekLine } from '$lib/util/dateUtils';
 	import { AlertCircle, ArrowLeft, Edit, Info, Plus, Trash2 } from 'lucide-svelte';
 	import { parseISO } from 'date-fns';
@@ -77,11 +77,7 @@
 		});
 
 		groups.forEach((dayEntries) => {
-			dayEntries.sort((a, b) => {
-				const timeA = a.entry.entry.time || '';
-				const timeB = b.entry.entry.time || '';
-				return timeA.localeCompare(timeB);
-			});
+			dayEntries.sort((a, b) => compareScheduleEntriesForDay(a.entry.entry, b.entry.entry));
 		});
 
 		return groups;
@@ -411,10 +407,14 @@
 											class="list-row hover:bg-base-300 last:rounded-box relative items-center justify-center rounded-none last:rounded-t-none"
 										>
 											<!-- Summary -->
-											<div class="flex items-center gap-2">
-												<span>{formatTime(entry.time)}</span>
-											</div>
-											<div class="badge {getTypeColor(entry.type)}">{entry.type}</div>
+											{#if entry.type !== 'nostream' && entry.time}
+												<div class="flex items-center gap-2">
+													<span>{formatTime(entry.time)}</span>
+												</div>
+											{/if}
+											{#if entry.type !== 'nostream'}
+												<div class="badge {getTypeColor(entry.type)}">{entry.type}</div>
+											{/if}
 											{#if entryData.animeSeasons && entryData.animeSeasons.length > 0}
 												<div class="list-col-grow flex flex-col gap-0">
 													{#each formatAnimeInfo(entryData.animeSeasons) as animeInfo}
@@ -425,8 +425,9 @@
 													{/each}
 												</div>
 											{:else if entry.title}
-												<span class="list-col-grow truncate text-sm font-medium">{entry.title}</span
-												>
+												<span class="list-col-grow truncate text-sm font-medium">
+													{entry.title}
+												</span>
 											{/if}
 											<div class="flex gap-2">
 												<button

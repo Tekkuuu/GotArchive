@@ -3,6 +3,7 @@
 	import type { PageProps } from './$types';
 	import { formatTime, getLogoUrl, formatAnimeSeasonDisplay } from '../util';
 	import { ALL_WEEKDAYS, entryTypeLabel } from '$lib/schemas';
+	import { compareScheduleEntriesForDay } from '$lib/util/scheduleEntry';
 	import { tzAbbreviation, groupEntriesByWeekday } from '$lib/api/schedule/datecode';
 	import type { TimezoneAdjustedEntry } from '$lib/api/schedule/datecode';
 	import { format, startOfISOWeek, endOfISOWeek, addDays } from 'date-fns';
@@ -39,7 +40,14 @@
 	const entriesByWeekday = $derived.by((): EntriesByWeekday => {
 		if (!scheduleData) return new Map(ALL_WEEKDAYS.map((d) => [d, []]));
 		const allEntries = [...scheduleData.entries, ...scheduleData.adjacentEntries];
-		return groupEntriesByWeekday(allEntries, timeZone, scheduleData.weekDateRange, ALL_WEEKDAYS);
+		const groups = groupEntriesByWeekday(
+			allEntries,
+			timeZone,
+			scheduleData.weekDateRange,
+			ALL_WEEKDAYS
+		);
+		groups.forEach((entries) => entries.sort(compareScheduleEntriesForDay));
+		return groups;
 	});
 
 	const dateRange = $derived.by(() => {
@@ -118,7 +126,7 @@
 									<div
 										class="font-mplus2 text-base-content/70 w-14 shrink-0 text-center text-lg tabular-nums"
 									>
-										{#if entry.time}{formatTime(entry.time)}{/if}
+										{#if entry.type !== 'nostream' && entry.time}{formatTime(entry.time)}{/if}
 									</div>
 
 									<!-- Title -->

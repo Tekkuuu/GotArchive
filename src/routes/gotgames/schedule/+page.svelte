@@ -6,6 +6,7 @@
 	import { onMount } from 'svelte';
 	import { formatTime, getLogoUrl, formatAnimeSeasonDisplay } from './util';
 	import { WEEKDAYS, entryTypeLabel } from '$lib/schemas';
+	import { compareScheduleEntriesForDay } from '$lib/util/scheduleEntry';
 	import { notification } from '$lib/components/ui/toaster';
 	import { PlatformBadge } from '$lib/components/anime';
 	import ScheduleLogo from '$lib/components/schedule/ScheduleLogo.svelte';
@@ -52,11 +53,7 @@
 		const groups = groupEntriesByWeekday(allEntries, timeZone, scheduleData.weekDateRange);
 
 		groups.forEach((entries: TimezoneAdjustedEntry[]) => {
-			entries.sort((a: TimezoneAdjustedEntry, b: TimezoneAdjustedEntry) => {
-				const timeA = a.time ?? '';
-				const timeB = b.time ?? '';
-				return timeA.localeCompare(timeB);
-			});
+			entries.sort(compareScheduleEntriesForDay);
 		});
 
 		return groups;
@@ -249,126 +246,198 @@
 										'first:rounded-t-box last:rounded-b-box rounded-none'
 									]}
 								>
-									<div class="flex w-full items-center justify-center gap-2 p-2">
-										<!-- Cancelled -->
-										{#if entry.isCancelled}
+									<!-- Cancelled -->
+									{#if entry.isCancelled}
+										<div
+											class="rounded-box absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-black/60 transition-all duration-200 hover:bg-black/20"
+										>
+											<div class="text-error flex items-center justify-center gap-1 font-bold">
+												<X />
+												<span>Cancelled</span>
+											</div>
+											{#if entry.cancelledText}
+												<span class="text-base-content/80 text-sm">{entry.cancelledText}</span>
+											{/if}
+										</div>
+									{/if}
+
+									{#if entry.type === 'nostream'}
+										<!-- No Stream: logo | spacer | text -->
+										<div
+											class="flex w-full flex-col items-center gap-2 p-2.5 text-center sm:flex-row sm:items-center sm:gap-2 sm:p-2 sm:text-left"
+										>
 											<div
-												class="rounded-box absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-black/60 transition-all duration-200 hover:bg-black/20"
+												class="flex aspect-[5/1] w-full max-w-60 shrink-0 items-center justify-center sm:aspect-auto sm:h-12 sm:w-60"
 											>
-												<div class="text-error flex items-center justify-center gap-1 font-bold">
-													<X />
-													<span>Cancelled</span>
-												</div>
-												{#if entry.cancelledText}
-													<span class="text-base-content/80 text-sm">{entry.cancelledText}</span>
+												{#if entry.logoText || entry.logoIconSvg}
+													<ScheduleLogo
+														logoText={entry.logoText}
+														logoIconSvg={entry.logoIconSvg}
+														logoColor={entry.logoColor}
+														class="aspect-[8/3] h-full sm:h-12 sm:w-32"
+													/>
+												{:else if logoUrl}
+													<img
+														src={logoUrl}
+														alt={`Logo for ${entry.title}`}
+														loading="lazy"
+														decoding="async"
+														class="max-h-full max-w-full object-contain drop-shadow-[0_0_3px_rgba(0,0,0,0.7)] drop-shadow-[0_0_3px_rgba(255,255,255,0.9)]"
+													/>
+												{:else}
+													<ImageOff class="text-base-content/70 size-5 sm:size-6" />
 												{/if}
 											</div>
-										{/if}
-
-										<!-- Logo -->
-										<div class="hidden h-12 w-60 shrink-0 items-center justify-center sm:flex">
-											{#if entry.logoText || entry.logoIconSvg}
-												<ScheduleLogo
-													logoText={entry.logoText}
-													logoIconSvg={entry.logoIconSvg}
-													logoColor={entry.logoColor}
-													class="h-12 w-32"
-												/>
-											{:else if logoUrl}
-												<img
-													src={logoUrl}
-													alt={`Logo for ${entry.title}`}
-													loading="lazy"
-													decoding="async"
-													class="max-h-full max-w-full object-contain drop-shadow-[0_0_3px_rgba(0,0,0,0.7)] drop-shadow-[0_0_3px_rgba(255,255,255,0.9)]"
-												/>
-											{:else}
-												<ImageOff class="text-base-content/70" />
-											{/if}
-										</div>
-
-										<div
-											class={[
-												'hidden sm:flex',
-												'divider divider-horizontal divider-primary/25 group-hover/entry:divider-primary',
-												'm-0 transition-colors duration-150'
-											]}
-										></div>
-
-										<!-- Info -->
-										<div class="flex w-20 flex-col items-center justify-center gap-1">
-											<div class="flex items-center justify-center gap-2">
-												<Clock class="size-4" />
-												<span class="">{formatTime(entry.time)}</span>
-											</div>
-											<div class="text-primary font-bold">{entryTypeLabel(entry.type)}</div>
-										</div>
-
-										<div
-											class={[
-												'divider divider-horizontal divider-primary/25 group-hover/entry:divider-primary',
-												'm-0 transition-colors duration-150'
-											]}
-										></div>
-
-										<!-- Title -->
-										{#if entry.animeSeasons && entry.animeSeasons.length > 0}
-											<div class="flex flex-col gap-0">
-												{#each entry.animeSeasons.toSorted((a, b) => a.sequence - b.sequence) as animeSeason}
-													<div>
-														<span>
-															{#if !entry.title}
-																{formatAnimeSeasonDisplay(animeSeason)}
-															{:else}
-																{entry.title}
-															{/if}
-														</span>
-														<span class="text-primary font-bold">
-															E{animeSeason.episodes}
-														</span>
-													</div>
-												{/each}
-											</div>
-										{:else}
-											<div class="flex flex-col gap-0">
+											<div
+												class={[
+													'divider divider-horizontal divider-primary/25 group-hover/entry:divider-primary',
+													'm-0 hidden transition-colors duration-150 sm:flex'
+												]}
+											></div>
+											<div class="hidden sm:block sm:w-20 sm:shrink-0" aria-hidden="true"></div>
+											<div
+												class={[
+													'divider divider-horizontal divider-primary/25 group-hover/entry:divider-primary',
+													'm-0 hidden transition-colors duration-150 sm:flex'
+												]}
+											></div>
+											<div class="min-w-0 sm:flex-1">
 												<span>{entry.title || entryTypeLabel(entry.type)}</span>
 											</div>
-										{/if}
-
-										<!-- Description -->
-										<div class="text-primary flex grow font-bold max-md:hidden">
-											{#if entry.description}
-												<span>{entry.description}</span>
-											{/if}
 										</div>
-
-										<!-- Platforms -->
-										{#if entry.platforms && entry.platforms.length > 0}
+									{:else}
+										<div
+											class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 p-2.5 sm:flex sm:items-center sm:gap-2 sm:p-2"
+										>
+											<!-- Logo -->
 											<div
-												class="*:first:rounded-l-box *:last:rounded-r-box flex shrink-0 items-center max-md:grow max-md:justify-end"
+												class="col-span-2 row-start-2 mx-auto flex aspect-[5/1] w-full max-w-60 items-center justify-center sm:mx-0 sm:aspect-auto sm:h-12 sm:w-60 sm:shrink-0"
 											>
-												{#each entry.platforms as platform (platform.platformId)}
-													<a
-														href={platform.url}
-														target="_blank"
-														rel="noopener noreferrer"
-														title={platform.name}
-														aria-label={platform.name}
-														class="block size-9 bg-zinc-50 p-1 transition-opacity duration-150 hover:opacity-70"
-													>
-														<PlatformBadge
-															name={platform.name}
-															iconSvg={platform.iconSvg}
-															iconColor={platform.iconColor}
-														/>
-													</a>
-												{/each}
+												{#if entry.logoText || entry.logoIconSvg}
+													<ScheduleLogo
+														logoText={entry.logoText}
+														logoIconSvg={entry.logoIconSvg}
+														logoColor={entry.logoColor}
+														class="aspect-[8/3] h-full sm:h-12 sm:w-32"
+													/>
+												{:else if logoUrl}
+													<img
+														src={logoUrl}
+														alt={`Logo for ${entry.title}`}
+														loading="lazy"
+														decoding="async"
+														class="max-h-full max-w-full object-contain drop-shadow-[0_0_3px_rgba(0,0,0,0.7)] drop-shadow-[0_0_3px_rgba(255,255,255,0.9)]"
+													/>
+												{:else}
+													<ImageOff class="text-base-content/70 size-5 sm:size-6" />
+												{/if}
 											</div>
-										{/if}
-									</div>
-									{#if entry.description}
-										<div class="bg-primary/5 mt-1 w-full p-2 text-center md:hidden">
-											{entry.description}
+
+											<!-- Divider: logo | time -->
+											<div
+												class={[
+													'divider divider-horizontal divider-primary/25 group-hover/entry:divider-primary',
+													'm-0 hidden transition-colors duration-150 sm:flex'
+												]}
+											></div>
+
+											<!-- Time + type -->
+											<div
+												class="col-start-1 row-start-1 flex flex-wrap items-center gap-2 sm:w-20 sm:flex-col sm:items-center sm:justify-center sm:gap-1"
+											>
+												{#if entry.time}
+													<div class="flex items-center justify-center gap-1 whitespace-nowrap">
+														<Clock class="size-3.5 sm:size-4" />
+														<span class="text-sm font-medium sm:text-base sm:font-normal">
+															{formatTime(entry.time)}
+														</span>
+													</div>
+												{/if}
+												<span
+													class="badge badge-primary badge-soft badge-sm font-bold whitespace-nowrap sm:hidden"
+												>
+													{entryTypeLabel(entry.type)}
+												</span>
+												<div
+													class="text-primary hidden items-center justify-center font-bold whitespace-nowrap sm:flex"
+												>
+													{entryTypeLabel(entry.type)}
+												</div>
+											</div>
+
+											<!-- Divider: type | title -->
+											<div
+												class={[
+													'divider divider-horizontal divider-primary/25 group-hover/entry:divider-primary',
+													'm-0 hidden transition-colors duration-150 sm:flex'
+												]}
+											></div>
+
+											<!-- Title + description -->
+											<div class="col-span-2 row-start-3 flex min-w-0 flex-col gap-0.5 sm:contents">
+												<!-- Title -->
+												{#if entry.animeSeasons && entry.animeSeasons.length > 0}
+													<div class="flex min-w-0 flex-col gap-0 sm:shrink-0">
+														{#each entry.animeSeasons.toSorted((a, b) => a.sequence - b.sequence) as animeSeason}
+															<div>
+																<span>
+																	{#if !entry.title}
+																		{formatAnimeSeasonDisplay(animeSeason)}
+																	{:else}
+																		{entry.title}
+																	{/if}
+																</span>
+																<span class="text-primary font-bold">
+																	E{animeSeason.episodes}
+																</span>
+															</div>
+														{/each}
+													</div>
+												{:else}
+													<div class="flex min-w-0 flex-col gap-0 sm:shrink-0">
+														<span>{entry.title || entryTypeLabel(entry.type)}</span>
+													</div>
+												{/if}
+
+												<!-- Description -->
+												{#if entry.description}
+													<div
+														class="text-primary min-w-0 text-sm font-bold sm:flex-1 sm:text-base"
+													>
+														<span>{entry.description}</span>
+													</div>
+												{/if}
+											</div>
+
+											<!-- Platforms -->
+											{#if entry.platforms && entry.platforms.length > 0}
+												<div
+													class="col-start-2 row-start-1 flex items-center justify-end gap-0 sm:ml-auto sm:flex-row"
+												>
+													{#each entry.platforms as platform, i (platform.platformId)}
+														{@const isFirst = i === 0}
+														{@const isLast = i === entry.platforms.length - 1}
+														<a
+															href={platform.url}
+															target="_blank"
+															rel="noopener noreferrer"
+															title={platform.name}
+															aria-label={platform.name}
+															class={[
+																'block size-8 bg-zinc-50 p-1 transition-opacity duration-150 hover:opacity-70 sm:size-9',
+																isFirst && 'rounded-l-box',
+																isLast && 'rounded-r-box'
+															]}
+														>
+															<PlatformBadge
+																name={platform.name}
+																iconSvg={platform.iconSvg}
+																iconColor={platform.iconColor}
+															/>
+														</a>
+													{/each}
+												</div>
+											{/if}
 										</div>
 									{/if}
 								</div>

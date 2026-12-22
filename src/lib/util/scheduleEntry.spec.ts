@@ -7,6 +7,7 @@ import {
 	removeSeasonSelection,
 	getSeasonInfo,
 	getNoStreamDefaults,
+	compareScheduleEntriesForDay,
 	formatTime
 } from './scheduleEntry';
 
@@ -96,6 +97,29 @@ describe('season selection helpers', () => {
 		const s = season({ animeSeasonId: 's1' });
 		expect(getSeasonInfo([s], 's1')).toBe(s);
 		expect(getSeasonInfo([s], 'nope')).toBeUndefined();
+	});
+});
+
+describe('compareScheduleEntriesForDay', () => {
+	it('orders entries by time', () => {
+		const entries = [
+			{ type: 'anime', time: '18:00:00' },
+			{ type: 'misc', time: '09:00:00' },
+			{ type: 'game', time: '12:00:00' }
+		];
+		entries.sort(compareScheduleEntriesForDay);
+		expect(entries.map((entry) => entry.time)).toEqual(['09:00:00', '12:00:00', '18:00:00']);
+	});
+
+	it('puts nostream last even when other entries have no time', () => {
+		const entries = [
+			{ type: 'nostream', time: null },
+			{ type: 'anime', time: '18:00:00' },
+			{ type: 'misc', time: null },
+			{ type: 'anime', time: '09:00:00' }
+		];
+		entries.sort(compareScheduleEntriesForDay);
+		expect(entries.map((entry) => entry.type)).toEqual(['misc', 'anime', 'anime', 'nostream']);
 	});
 });
 

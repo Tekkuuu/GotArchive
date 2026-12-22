@@ -3,6 +3,7 @@
 	"private": true,
 	"version": "1.1.0",
 	"type": "module",
+	"packageManager": "pnpm@12.29.0",
 	"engines": {
 		"node": ">=22"
 	},
@@ -17,7 +18,7 @@
 		"format": "prettier --write .",
 		"lint": "prettier --check . && eslint .",
 		"test:unit": "vitest",
-		"test": "npm run test:unit -- --run",
+		"test": "pnpm run test:unit -- --run",
 		"db:push": "drizzle-kit push",
 		"db:migrate": "drizzle-kit migrate",
 		"db:studio": "drizzle-kit studio",
